@@ -1,0 +1,18 @@
+{
+  "name": "TrackHabit",
+  "short_name": "TrackHabit",
+  "description": "A minimalistic habit tracking app with custom entry types, reminders, graphs, and cloud sync.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#111113",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
