@@ -32,6 +32,10 @@
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     color-scheme: light;
+    scrollbar-gutter: stable;
+    overflow-x: clip;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(161, 161, 170, 0.35) transparent;
   }
 
   html.dark {
@@ -42,6 +46,7 @@
     background-color: var(--th-bg);
     color: var(--th-text);
     min-height: 100dvh;
+    overflow-x: clip;
     transition: background-color 260ms ease, color 220ms ease;
   }
 
@@ -385,14 +390,45 @@
   animation: thCalendarReveal 280ms var(--th-ease-spring) both;
 }
 
+/* Triggered top-bar fade (decoupled from scroll position once triggered) */
+.th-header-fade {
+  transition:
+    opacity 260ms var(--th-ease-spring),
+    transform 260ms var(--th-ease-spring);
+  will-change: opacity, transform;
+}
+
+/* Mobile-safe native time input (prevents iOS/mobile width overflow & overlap) */
+.th-time-input {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.th-time-input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
+.th-time-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.72;
+}
+
 /* Buttery CSS-grid height accordion for calendar week rows */
 .th-week-row {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
+  will-change: grid-template-rows, opacity;
   transition:
-    grid-template-rows 320ms var(--th-ease-spring),
-    opacity 220ms ease;
+    grid-template-rows 280ms var(--th-ease-spring),
+    opacity 200ms ease;
 }
 
 .th-week-row[data-open="true"] {
@@ -401,6 +437,7 @@
 }
 
 .th-week-row-inner {
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -486,21 +523,6 @@
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Subtle scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.35);
-  border-radius: 9999px;
-}
-
 /* Respect OS reduced-motion preference */
 @media (prefers-reduced-motion: reduce) {
   .th-aurora-orb-a,
@@ -522,6 +544,7 @@
   .th-btn-primary,
   .th-btn-secondary,
   .th-press,
+  .th-header-fade,
   .th-week-row {
     transition: none !important;
     transform: none !important;

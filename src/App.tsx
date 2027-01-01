@@ -87,6 +87,7 @@ export function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
+    setHeaderSidesHidden(false)
   }, [tab])
 
   const [selectedDate, setSelectedDate] = useState<string>(getTodayKey)
@@ -104,10 +105,17 @@ export function App() {
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
   const [activeAlerts, setActiveAlerts] = useState<ReminderAlert[]>([])
   const [dismissedReminderNudge, setDismissedReminderNudge] = useState(false)
-  const [scrollY, setScrollY] = useState(0)
+  const [headerSidesHidden, setHeaderSidesHidden] = useState(false)
 
   useEffect(() => {
-    const onScroll = () => setScrollY(window.scrollY || 0)
+    const onScroll = () => {
+      const y = window.scrollY || 0
+      setHeaderSidesHidden((prev) => {
+        if (!prev && y > 14) return true
+        if (prev && y < 6) return false
+        return prev
+      })
+    }
     onScroll()
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
@@ -476,32 +484,35 @@ export function App() {
     prefs.display_name.trim() || deriveFallbackName(session)
 
   const activeNavIndex = navItems.findIndex((i) => i.id === tab)
-  const topSidesOpacity = Math.max(0, 1 - scrollY / 72)
-  const topSidesHidden = scrollY > 56
 
   return (
     <div className="relative min-h-dvh pb-28 sm:pb-12">
       <AmbientBackground enabled={prefs.ui_config.ambientGradient} />
 
-      {/* Transparent Floating Top Bar: logo & settings smoothly fade as you scroll */}
+      {/* Transparent Floating Top Bar: logo & settings trigger a complete fade once scrolling starts */}
       <header className="sticky top-0 z-30 pointer-events-none pt-3 pb-1 sm:pt-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Top-left floating BrandLogo (fades cleanly on scroll) */}
-          <button
-            type="button"
-            onClick={() => setTab('today')}
-            tabIndex={topSidesHidden ? -1 : 0}
-            className={`th-press focus:outline-none transition-opacity duration-150 ${
-              topSidesHidden ? 'pointer-events-none' : 'pointer-events-auto'
+          {/* Top-left floating BrandLogo */}
+          <div
+            aria-hidden={headerSidesHidden}
+            className={`th-header-fade ${
+              headerSidesHidden ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
             style={{
-              opacity: topSidesOpacity,
-              transform: `translate3d(0, ${-Math.min(scrollY * 0.14, 10)}px, 0)`,
+              opacity: headerSidesHidden ? 0 : 1,
+              transform: headerSidesHidden ? 'translate3d(0, -10px, 0)' : 'translate3d(0, 0, 0)',
             }}
-            aria-label="Go to Today"
           >
-            <BrandLogo />
-          </button>
+            <button
+              type="button"
+              onClick={() => setTab('today')}
+              tabIndex={headerSidesHidden ? -1 : 0}
+              className="th-press focus:outline-none"
+              aria-label="Go to Today"
+            >
+              <BrandLogo />
+            </button>
+          </div>
 
           {/* Desktop Center Floating Pill Navigation Island */}
           <nav
@@ -537,41 +548,48 @@ export function App() {
             </div>
           </nav>
 
-          {/* Top-right rounded Settings cog island (fades cleanly on scroll) */}
-          <button
-            type="button"
-            onClick={() => setTab(tab === 'settings' ? 'today' : 'settings')}
-            tabIndex={topSidesHidden ? -1 : 0}
-            aria-label="Settings"
-            title="Settings & cloud sync"
-            className={`th-floating-island th-press relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full outline-none transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-zinc-400 ${
-              topSidesHidden ? 'pointer-events-none' : 'pointer-events-auto'
+          {/* Top-right rounded Settings cog island */}
+          <div
+            aria-hidden={headerSidesHidden}
+            className={`th-header-fade shrink-0 ${
+              headerSidesHidden ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
             style={{
-              opacity: topSidesOpacity,
-              transform: `translate3d(0, ${-Math.min(scrollY * 0.14, 10)}px, 0)`,
-              ...(tab === 'settings'
-                ? {
-                    backgroundColor: 'var(--th-accent)',
-                    color: 'var(--th-accent-fg)',
-                    borderColor: 'var(--th-accent)',
-                  }
-                : { color: 'var(--th-text)' }),
+              opacity: headerSidesHidden ? 0 : 1,
+              transform: headerSidesHidden ? 'translate3d(0, -10px, 0)' : 'translate3d(0, 0, 0)',
             }}
           >
-            <Settings
-              className={`h-4.5 w-4.5 transition-transform duration-300 ${
-                tab === 'settings' ? 'rotate-45 stroke-[2.2]' : 'stroke-[1.85]'
-              }`}
-            />
-            {isCloud && tab !== 'settings' && (
-              <span
-                title="Synced to Supabase Cloud"
-                className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-emerald-500"
-                style={{ boxShadow: '0 0 0 1.5px var(--th-surface)' }}
+            <button
+              type="button"
+              onClick={() => setTab(tab === 'settings' ? 'today' : 'settings')}
+              tabIndex={headerSidesHidden ? -1 : 0}
+              aria-label="Settings"
+              title="Settings & cloud sync"
+              className="th-floating-island th-press relative flex h-10 w-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+              style={
+                tab === 'settings'
+                  ? {
+                      backgroundColor: 'var(--th-accent)',
+                      color: 'var(--th-accent-fg)',
+                      borderColor: 'var(--th-accent)',
+                    }
+                  : { color: 'var(--th-text)' }
+              }
+            >
+              <Settings
+                className={`h-4.5 w-4.5 transition-transform duration-300 ${
+                  tab === 'settings' ? 'rotate-45 stroke-[2.2]' : 'stroke-[1.85]'
+                }`}
               />
-            )}
-          </button>
+              {isCloud && tab !== 'settings' && (
+                <span
+                  title="Synced to Supabase Cloud"
+                  className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-emerald-500"
+                  style={{ boxShadow: '0 0 0 1.5px var(--th-surface)' }}
+                />
+              )}
+            </button>
+          </div>
         </div>
       </header>
 

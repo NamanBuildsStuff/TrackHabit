@@ -257,18 +257,36 @@ export function TodayView({
     }
   }
 
+  const dayRingStats = useMemo(() => {
+    const map = new Map<string, { ratio: number; dayAllDone: boolean; dayNum: number }>()
+    for (const row of monthWeeks) {
+      for (const cell of row) {
+        const dayKey = cell.dateKey
+        const d = parseDateKey(dayKey)
+        const isFuture = dayKey > today
+        if (isFuture) {
+          map.set(dayKey, { ratio: 0, dayAllDone: false, dayNum: d.getDate() })
+          continue
+        }
+        const dayScheduled = habits.filter((h) => isHabitScheduledForDate(h, dayKey))
+        const dayDone = dayScheduled.filter((h) =>
+          isEntryLogged(h, entryLookup.get(`${h.id}:${dayKey}`))
+        ).length
+        const ratio = dayScheduled.length > 0 ? Math.min(1, dayDone / dayScheduled.length) : 0
+        const dayAllDone = dayScheduled.length > 0 && dayDone === dayScheduled.length
+        map.set(dayKey, { ratio, dayAllDone, dayNum: d.getDate() })
+      }
+    }
+    return map
+  }, [monthWeeks, habits, entryLookup, today])
+
   function renderDayCell(dayKey: string, inCurrentMonth = true, rowOpen = true) {
-    const d = parseDateKey(dayKey)
     const isSelected = dayKey === selectedDate
     const isFuture = dayKey > today
-
-    const dayScheduled = habits.filter((h) => isHabitScheduledForDate(h, dayKey))
-    const dayDone = dayScheduled.filter((h) =>
-      isEntryLogged(h, entryLookup.get(`${h.id}:${dayKey}`))
-    ).length
-
-    const ratio = !isFuture && dayScheduled.length > 0 ? Math.min(1, dayDone / dayScheduled.length) : 0
-    const dayAllDone = !isFuture && dayScheduled.length > 0 && dayDone === dayScheduled.length
+    const stats = dayRingStats.get(dayKey)
+    const ratio = stats?.ratio ?? 0
+    const dayAllDone = stats?.dayAllDone ?? false
+    const dayNum = stats?.dayNum ?? parseDateKey(dayKey).getDate()
     const dashOffset = RING_CIRCUMFERENCE * (1 - ratio)
     const dimOutOfMonth = calendarExpanded && !inCurrentMonth
 
@@ -315,7 +333,7 @@ export function TodayView({
             }`}
             style={{ color: 'var(--th-text)' }}
           >
-            {d.getDate()}
+            {dayNum}
           </span>
 
           {dayAllDone && (

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CheckSquare, Clock, Hash, Plus, Type, X } from 'lucide-react'
+import { CheckSquare, Hash, Plus, Type, X } from 'lucide-react'
 import {
   HABIT_COLORS,
   WEEKDAYS,
@@ -479,34 +479,31 @@ export function HabitFormModal({
             >
               Reminder times <span className="opacity-70">(optional, add one or more)</span>
             </label>
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Clock
-                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
-                  style={{ color: 'var(--th-muted)' }}
-                />
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              <div className="min-w-0 overflow-hidden">
                 <input
                   type="time"
                   value={newTime}
                   onChange={(e) => setNewTime(e.target.value)}
-                  className="th-input font-mono-nums w-full py-2 pr-3 pl-9 text-xs"
+                  aria-label="Reminder time"
+                  className="th-input th-time-input font-mono-nums h-10 w-full min-w-0 max-w-full px-3 text-sm"
                 />
               </div>
               <button
                 type="button"
                 onClick={addReminderTime}
-                className="th-btn-secondary inline-flex items-center gap-1 px-3 py-2 text-xs font-medium"
+                className="th-btn-secondary inline-flex h-10 shrink-0 items-center justify-center gap-1 whitespace-nowrap px-3.5 text-xs font-medium"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5 shrink-0" />
                 Add time
               </button>
             </div>
             {reminderTimes.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 {reminderTimes.map((t) => (
                   <span
                     key={t}
-                    className="th-surface-alt font-mono-nums inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs"
+                    className="th-surface-alt font-mono-nums inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs"
                     style={{ color: 'var(--th-text)' }}
                   >
                     {formatTime12h(t)}
