@@ -6,6 +6,19 @@
   :root {
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Default Warm Paper light tokens (overridden dynamically by themes.ts) */
+    --th-bg: #f9f5ef;
+    --th-surface: #ffffff;
+    --th-surface-alt: #f3efe9;
+    --th-border: #e7e1d8;
+    --th-border-strong: #d5cdc0;
+    --th-text: #1c1917;
+    --th-muted: #78716c;
+    --th-accent: #1c1917;
+    --th-accent-fg: #fafafa;
+    --th-radius-card: 1.125rem;
+    --th-radius-control: 0.75rem;
   }
 
   html {
@@ -19,37 +32,87 @@
   }
 
   body {
-    background-color: #fafafa;
-    color: #111113;
+    background-color: var(--th-bg);
+    color: var(--th-text);
     min-height: 100dvh;
+    transition: background-color 180ms ease, color 180ms ease;
   }
 
-  .dark body {
-    background-color: #0b0b0d;
-    color: #f4f4f5;
-  }
-
-  /* Keep browser autofill readable in both light and dark modes */
+  /* Keep browser autofill readable in every custom theme */
   input:-webkit-autofill,
   input:-webkit-autofill:hover,
   input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #18181b;
-    -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+    -webkit-text-fill-color: var(--th-text);
+    -webkit-box-shadow: 0 0 0 1000px var(--th-surface) inset;
+    caret-color: var(--th-text);
     transition: background-color 9999s ease-in-out 0s;
-  }
-
-  .dark input:-webkit-autofill,
-  .dark input:-webkit-autofill:hover,
-  .dark input:-webkit-autofill:focus {
-    -webkit-text-fill-color: #f4f4f5;
-    -webkit-box-shadow: 0 0 0 1000px #09090b inset;
-    caret-color: #f4f4f5;
   }
 }
 
 .font-mono-nums {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+.th-card {
+  background-color: var(--th-surface);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-card);
+}
+
+.th-surface-alt {
+  background-color: var(--th-surface-alt);
+}
+
+.th-control {
+  border-radius: var(--th-radius-control);
+}
+
+.th-input {
+  background-color: var(--th-surface-alt);
+  border: 1px solid var(--th-border);
+  color: var(--th-text);
+  border-radius: var(--th-radius-control);
+  outline: none;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.th-input::placeholder {
+  color: var(--th-muted);
+  opacity: 0.75;
+}
+
+.th-input:focus {
+  background-color: var(--th-surface);
+  border-color: var(--th-accent);
+}
+
+.th-btn-primary {
+  background-color: var(--th-accent);
+  color: var(--th-accent-fg);
+  border-radius: var(--th-radius-control);
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.th-btn-primary:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.th-btn-secondary {
+  background-color: var(--th-surface);
+  border: 1px solid var(--th-border);
+  color: var(--th-text);
+  border-radius: var(--th-radius-control);
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.th-btn-secondary:hover:not(:disabled) {
+  background-color: var(--th-surface-alt);
+  border-color: var(--th-border-strong);
+}
+
+.emoji-grayscale {
+  filter: grayscale(1) contrast(1.08);
 }
 
 /* Safe area padding for iPhone PWA standalone mode */

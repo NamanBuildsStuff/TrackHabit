@@ -10,10 +10,11 @@ import {
   Database,
   Download,
   LogOut,
-  Monitor,
-  Moon,
-  Sun,
+  Palette,
+  RotateCcw,
+  Sliders,
   Upload,
+  User,
 } from 'lucide-react'
 import { exportAllAsJson, exportEntriesAsCsv } from '../lib/exportData'
 import {
@@ -26,7 +27,17 @@ import {
   type ReminderAlert,
 } from '../lib/notifications'
 import { SUPABASE_URL } from '../lib/supabase'
-import type { Habit, HabitEntry, ThemeMode, UserPreferences } from '../types/habit'
+import { THEME_PRESETS, resolvePalette } from '../lib/themes'
+import {
+  DEFAULT_UI_CONFIG,
+  type CornerRadius,
+  type CustomThemeColors,
+  type EmojiStyle,
+  type Habit,
+  type HabitEntry,
+  type ThemePresetId,
+  type UserPreferences,
+} from '../types/habit'
 
 interface SettingsViewProps {
   userEmail: string | null
@@ -60,9 +71,49 @@ export function SettingsView({
   } | null>(null)
   const [migrating, setMigrating] = useState(false)
   const [copiedSql, setCopiedSql] = useState(false)
+  const [nameDraft, setNameDraft] = useState(prefs.display_name)
+  const [nameSaved, setNameSaved] = useState(false)
 
   const activeRemindersCount = habits.filter((h) => !h.is_archived && h.reminder_times.length > 0).length
   const nextReminder = getNextUpcomingReminder(habits, entries)
+  const ui = prefs.ui_config
+
+  function updateUi(patch: Partial<typeof ui>) {
+    void onUpdatePrefs({
+      ui_config: {
+        ...ui,
+        ...patch,
+      },
+    })
+  }
+
+  function selectPreset(preset: ThemePresetId) {
+    if (preset === 'custom') {
+      const current = resolvePalette(
+        ui,
+        window.matchMedia('(prefers-color-scheme: dark)').matches
+      )
+      updateUi({ preset: 'custom', customColors: current })
+      return
+    }
+    updateUi({ preset })
+  }
+
+  function updateCustomColor(key: keyof CustomThemeColors, value: string) {
+    updateUi({
+      preset: 'custom',
+      customColors: {
+        ...ui.customColors,
+        [key]: value,
+      },
+    })
+  }
+
+  async function saveDisplayName() {
+    await onUpdatePrefs({ display_name: nameDraft.trim() })
+    setNameSaved(true)
+    setTimeout(() => setNameSaved(false), 1800)
+  }
 
   async function handleToggleNotifications() {
     setNotifFeedback(null)
@@ -103,7 +154,6 @@ export function SettingsView({
       await onUpdatePrefs({ notifications_enabled: true })
     }
 
-    // Always trigger in-app banner + gentle chime for immediate feedback
     playReminderChime()
     onTriggerAlert({
       id: `test-${Date.now()}`,
@@ -154,32 +204,312 @@ order by entry_date desc;`
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-          Settings & Cloud
+        <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
+          Settings & Customization
         </h2>
-        <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          Sync, notifications, structured data exports, and AI agent access
+        <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
+          Personalize your theme, greeting, emoji style, reminders, and cloud sync
         </p>
       </div>
 
+      {/* Profile Greeting Name */}
+      <section className="th-card p-4 sm:p-5">
+        <div className="mb-3 flex items-center gap-2.5">
+          <div
+            className="th-surface-alt flex h-9 w-9 items-center justify-center rounded-xl"
+            style={{ color: 'var(--th-text)' }}
+          >
+            <User className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
+              Greeting Name
+            </h3>
+            <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
+              Shown in your minimalistic greeting at the top of Today
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            maxLength={40}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void saveDisplayName()
+            }}
+            placeholder="e.g. Naman, Alex..."
+            className="th-input flex-1 px-3 py-2 text-sm"
+          />
+          <button
+            type="button"
+            onClick={() => void saveDisplayName()}
+            className="th-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium"
+          >
+            {nameSaved ? <Check className="h-3.5 w-3.5" /> : null}
+            {nameSaved ? 'Saved' : 'Save'}
+          </button>
+        </div>
+      </section>
+
+      {/* Theme & UI Customization Studio */}
+      <section className="th-card space-y-5 p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div
+              className="th-surface-alt flex h-9 w-9 items-center justify-center rounded-xl"
+              style={{ color: 'var(--th-text)' }}
+            >
+              <Palette className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
+                Themes & UI Customization
+              </h3>
+              <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
+                Pick a curated palette or design your own custom colors
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void onUpdatePrefs({ ui_config: { ...DEFAULT_UI_CONFIG } })}
+            title="Reset UI customization to defaults"
+            className="th-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium"
+          >
+            <RotateCcw className="h-3 w-3" />
+            Reset
+          </button>
+        </div>
+
+        {/* Curated Theme Preset Swatches */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => selectPreset('system')}
+            className="th-control flex flex-col items-start border p-2.5 text-left transition"
+            style={{
+              backgroundColor: 'var(--th-surface-alt)',
+              borderColor: ui.preset === 'system' ? 'var(--th-accent)' : 'var(--th-border)',
+              boxShadow: ui.preset === 'system' ? '0 0 0 1px var(--th-accent)' : undefined,
+            }}
+          >
+            <div className="mb-2 flex items-center gap-1">
+              <span className="h-4 w-4 rounded-full border border-black/10 bg-[#f9f5ef]" />
+              <span className="h-4 w-4 rounded-full border border-white/15 bg-[#0b0b0d]" />
+            </div>
+            <span className="text-xs font-semibold" style={{ color: 'var(--th-text)' }}>
+              Auto System
+            </span>
+            <span className="text-[10px]" style={{ color: 'var(--th-muted)' }}>
+              Matches device
+            </span>
+          </button>
+
+          {THEME_PRESETS.map((preset) => {
+            const active = ui.preset === preset.id
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => selectPreset(preset.id)}
+                className="th-control flex flex-col items-start border p-2.5 text-left transition"
+                style={{
+                  backgroundColor: preset.colors.bg,
+                  borderColor: active ? preset.colors.accent : 'var(--th-border)',
+                  boxShadow: active ? `0 0 0 1.5px ${preset.colors.accent}` : undefined,
+                }}
+              >
+                <div className="mb-2 flex items-center gap-1">
+                  <span
+                    className="h-4 w-4 rounded-full border border-black/15"
+                    style={{ backgroundColor: preset.colors.surface }}
+                  />
+                  <span
+                    className="h-4 w-4 rounded-full border border-black/15"
+                    style={{ backgroundColor: preset.colors.accent }}
+                  />
+                </div>
+                <span className="text-xs font-semibold" style={{ color: preset.colors.text }}>
+                  {preset.name}
+                </span>
+                <span
+                  className="text-[10px] opacity-70"
+                  style={{ color: preset.colors.text }}
+                >
+                  {preset.tagline}
+                </span>
+              </button>
+            )
+          })}
+
+          <button
+            type="button"
+            onClick={() => selectPreset('custom')}
+            className="th-control flex flex-col items-start border border-dashed p-2.5 text-left transition"
+            style={{
+              backgroundColor: ui.preset === 'custom' ? ui.customColors.bg : 'var(--th-surface-alt)',
+              borderColor: ui.preset === 'custom' ? ui.customColors.accent : 'var(--th-border-strong)',
+              boxShadow:
+                ui.preset === 'custom' ? `0 0 0 1.5px ${ui.customColors.accent}` : undefined,
+            }}
+          >
+            <div className="mb-2 flex items-center gap-1">
+              <Sliders
+                className="h-4 w-4"
+                style={{ color: ui.preset === 'custom' ? ui.customColors.text : 'var(--th-text)' }}
+              />
+            </div>
+            <span
+              className="text-xs font-semibold"
+              style={{ color: ui.preset === 'custom' ? ui.customColors.text : 'var(--th-text)' }}
+            >
+              Custom
+            </span>
+            <span
+              className="text-[10px] opacity-75"
+              style={{ color: ui.preset === 'custom' ? ui.customColors.text : 'var(--th-muted)' }}
+            >
+              Pick own colors
+            </span>
+          </button>
+        </div>
+
+        {/* Custom Color Pickers (visible whenever Custom is selected) */}
+        {ui.preset === 'custom' && (
+          <div
+            className="th-surface-alt grid grid-cols-2 gap-3 rounded-2xl border p-3.5 sm:grid-cols-4"
+            style={{ borderColor: 'var(--th-border)' }}
+          >
+            {(
+              [
+                ['bg', 'Background'],
+                ['surface', 'Cards'],
+                ['text', 'Text'],
+                ['accent', 'Accent'],
+              ] as Array<[keyof CustomThemeColors, string]>
+            ).map(([key, label]) => (
+              <label key={key} className="flex flex-col gap-1.5 text-xs font-medium">
+                <span style={{ color: 'var(--th-muted)' }}>{label}</span>
+                <div
+                  className="th-control flex items-center gap-2 border px-2 py-1.5"
+                  style={{
+                    backgroundColor: 'var(--th-surface)',
+                    borderColor: 'var(--th-border)',
+                  }}
+                >
+                  <input
+                    type="color"
+                    value={ui.customColors[key]}
+                    onChange={(e) => updateCustomColor(key, e.target.value)}
+                    className="h-6 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                  />
+                  <span
+                    className="font-mono-nums text-[11px] uppercase"
+                    style={{ color: 'var(--th-text)' }}
+                  >
+                    {ui.customColors[key]}
+                  </span>
+                </div>
+              </label>
+            ))}
+          </div>
+        )}
+
+        {/* Emoji Style + Corner Roundness controls */}
+        <div
+          className="grid gap-4 border-t pt-4 sm:grid-cols-2"
+          style={{ borderColor: 'var(--th-border)' }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold" style={{ color: 'var(--th-text)' }}>
+                Emoji Style
+              </p>
+              <p className="text-[11px]" style={{ color: 'var(--th-muted)' }}>
+                Full color or minimalist monochrome
+              </p>
+            </div>
+            <div
+              className="th-surface-alt inline-flex rounded-xl border p-1 text-xs font-medium"
+              style={{ borderColor: 'var(--th-border)' }}
+            >
+              {(
+                [
+                  { id: 'color', label: '✨ Color', gray: false },
+                  { id: 'grayscale', label: '✨ Gray', gray: true },
+                ] as Array<{ id: EmojiStyle; label: string; gray: boolean }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateUi({ emojiStyle: opt.id })}
+                  className="rounded-lg px-2.5 py-1 transition"
+                  style={
+                    ui.emojiStyle === opt.id
+                      ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                      : { color: 'var(--th-muted)' }
+                  }
+                >
+                  <span className={opt.gray ? 'emoji-grayscale' : ''}>{opt.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold" style={{ color: 'var(--th-text)' }}>
+                Corner Style
+              </p>
+              <p className="text-[11px]" style={{ color: 'var(--th-muted)' }}>
+                Card & button roundness
+              </p>
+            </div>
+            <div
+              className="th-surface-alt inline-flex rounded-xl border p-1 text-xs font-medium"
+              style={{ borderColor: 'var(--th-border)' }}
+            >
+              {(['sharp', 'soft', 'round'] as CornerRadius[]).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => updateUi({ radius: r })}
+                  className="rounded-lg px-2.5 py-1 capitalize transition"
+                  style={
+                    ui.radius === r
+                      ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                      : { color: 'var(--th-muted)' }
+                  }
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Cloud Sync / Account */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
+      <section className="th-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
               className={`flex h-10 w-10 items-center justify-center rounded-xl ${
                 userEmail
-                  ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'
-                  : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'
+                  ? 'bg-emerald-500/15 text-emerald-500'
+                  : 'th-surface-alt'
               }`}
+              style={!userEmail ? { color: 'var(--th-muted)' } : undefined}
             >
               {userEmail ? <Cloud className="h-5 w-5" /> : <CloudOff className="h-5 w-5" />}
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
                 {userEmail ? 'Supabase Cloud Connected' : 'Local Device Mode'}
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
                 {userEmail
                   ? `Signed in as ${userEmail}`
                   : 'Data is saved on this browser. Sign in to sync across phone & desktop.'}
@@ -191,7 +521,7 @@ order by entry_date desc;`
             <button
               type="button"
               onClick={() => void onSignOut()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="th-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out
@@ -200,7 +530,7 @@ order by entry_date desc;`
             <button
               type="button"
               onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+              className="th-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
             >
               <Cloud className="h-3.5 w-3.5" />
               Sign in / Sync
@@ -209,15 +539,18 @@ order by entry_date desc;`
         </div>
 
         {userEmail && hasLocalToMigrate && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-            <p className="text-xs text-zinc-600 dark:text-zinc-300">
+          <div
+            className="th-surface-alt mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5"
+            style={{ borderColor: 'var(--th-border)' }}
+          >
+            <p className="text-xs" style={{ color: 'var(--th-text)' }}>
               You have local habits saved on this device. Import them into your cloud account?
             </p>
             <button
               type="button"
               disabled={migrating}
               onClick={() => void handleMigrate()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950"
+              className="th-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />
               {migrating ? 'Importing...' : 'Import local data'}
@@ -227,24 +560,29 @@ order by entry_date desc;`
       </section>
 
       {/* Notifications ("Notify Me") */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
+      <section className="th-card p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+            <div
+              className="th-surface-alt flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+              style={{ color: 'var(--th-text)' }}
+            >
               <Bell className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
                 Notify Me (Reminders)
               </h3>
-              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--th-muted)' }}>
                 {activeRemindersCount} active habit{activeRemindersCount === 1 ? '' : 's'} with scheduled times ·
                 Permission:{' '}
-                <span className="font-medium text-zinc-700 dark:text-zinc-300">{perm}</span>
+                <span className="font-medium" style={{ color: 'var(--th-text)' }}>
+                  {perm}
+                </span>
                 {nextReminder && (
                   <>
                     {' · '}Next:{' '}
-                    <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                    <span className="font-medium" style={{ color: 'var(--th-text)' }}>
                       {nextReminder.habitName} ({nextReminder.timeLabel})
                     </span>
                   </>
@@ -258,14 +596,22 @@ order by entry_date desc;`
             role="switch"
             aria-checked={prefs.notifications_enabled}
             onClick={() => void handleToggleNotifications()}
-            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-              prefs.notifications_enabled ? 'bg-zinc-900 dark:bg-zinc-100' : 'bg-zinc-200 dark:bg-zinc-700'
-            }`}
+            className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition"
+            style={{
+              backgroundColor: prefs.notifications_enabled
+                ? 'var(--th-accent)'
+                : 'var(--th-border-strong)',
+            }}
           >
             <span
-              className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white transition dark:bg-zinc-950 ${
+              className={`inline-block h-4.5 w-4.5 transform rounded-full transition ${
                 prefs.notifications_enabled ? 'translate-x-5.5' : 'translate-x-1'
               }`}
+              style={{
+                backgroundColor: prefs.notifications_enabled
+                  ? 'var(--th-accent-fg)'
+                  : 'var(--th-surface)',
+              }}
             />
           </button>
         </div>
@@ -274,7 +620,7 @@ order by entry_date desc;`
           <button
             type="button"
             onClick={() => void handleTestNotification()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="th-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
           >
             <Bell className="h-3.5 w-3.5" />
             Test notification
@@ -284,7 +630,7 @@ order by entry_date desc;`
             type="button"
             disabled={activeRemindersCount === 0}
             onClick={() => downloadRemindersIcs(habits)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="th-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium disabled:opacity-40"
           >
             <CalendarPlus className="h-3.5 w-3.5" />
             Export phone calendar alerts (.ics)
@@ -295,15 +641,15 @@ order by entry_date desc;`
           <div
             className={`mt-3 rounded-xl border px-3 py-2 text-xs leading-relaxed ${
               notifFeedback.tone === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
-                : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300'
+                : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
             }`}
           >
             {notifFeedback.text}
           </div>
         )}
 
-        <p className="mt-3 text-[11px] leading-relaxed text-zinc-400 dark:text-zinc-500">
+        <p className="mt-3 text-[11px] leading-relaxed" style={{ color: 'var(--th-muted)' }}>
           Tip for phones: Add TrackHabit to your Home Screen for app-like access. Browser reminders fire while
           the app is open; use <strong>Export phone calendar alerts (.ics)</strong> to add native recurring
           phone alerts that ring even when your browser is closed.
@@ -311,14 +657,14 @@ order by entry_date desc;`
       </section>
 
       {/* Data Export */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
+      <section className="th-card p-4 sm:p-5">
         <div className="mb-3 flex items-center gap-2.5">
-          <Database className="h-4.5 w-4.5 text-zinc-500" />
+          <Database className="h-4.5 w-4.5" style={{ color: 'var(--th-muted)' }} />
           <div>
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
               Portable Data Export
             </h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
               Download your neatly structured logs anytime for spreadsheets, Python, or backups
             </p>
           </div>
@@ -327,7 +673,7 @@ order by entry_date desc;`
           <button
             type="button"
             onClick={() => exportEntriesAsCsv(habits, entries)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="th-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV ({entries.length} rows)
@@ -335,7 +681,7 @@ order by entry_date desc;`
           <button
             type="button"
             onClick={() => exportAllAsJson(habits, entries)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3.5 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="th-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
           >
             <Download className="h-3.5 w-3.5" />
             Export Full JSON
@@ -344,15 +690,15 @@ order by entry_date desc;`
       </section>
 
       {/* AI Agent Integration */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
+      <section className="th-card p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <Bot className="h-4.5 w-4.5 text-zinc-500" />
+            <Bot className="h-4.5 w-4.5" style={{ color: 'var(--th-muted)' }} />
             <div>
-              <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
                 AI Agent & Supabase SQL Access
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
                 Query or log habits from your AI agent via Supabase MCP or REST API
               </p>
             </div>
@@ -360,15 +706,18 @@ order by entry_date desc;`
           <button
             type="button"
             onClick={copySql}
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 px-2.5 py-1 text-[11px] font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+            className="th-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium"
           >
             {copiedSql ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
             {copiedSql ? 'Copied' : 'Copy SQL'}
           </button>
         </div>
 
-        <div className="space-y-2 text-xs text-zinc-500 dark:text-zinc-400">
-          <div className="font-mono-nums rounded-xl bg-zinc-50 px-3 py-2 text-[11px] text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+        <div className="space-y-2 text-xs">
+          <div
+            className="th-surface-alt font-mono-nums rounded-xl px-3 py-2 text-[11px]"
+            style={{ color: 'var(--th-text)' }}
+          >
             Endpoint: {SUPABASE_URL}
             <br />
             Tables: public.habits · public.habit_entries · public.habit_log_view
@@ -376,43 +725,6 @@ order by entry_date desc;`
           <pre className="font-mono-nums overflow-x-auto rounded-xl bg-zinc-950 p-3 text-[11px] leading-relaxed text-zinc-200">
             {sampleSql}
           </pre>
-        </div>
-      </section>
-
-      {/* Appearance */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Appearance</h3>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">Choose light, dark, or match device</p>
-          </div>
-          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1 text-xs font-medium dark:border-zinc-800 dark:bg-zinc-950">
-            {(
-              [
-                { id: 'light', label: 'Light', icon: Sun },
-                { id: 'dark', label: 'Dark', icon: Moon },
-                { id: 'system', label: 'System', icon: Monitor },
-              ] as Array<{ id: ThemeMode; label: string; icon: typeof Sun }>
-            ).map((opt) => {
-              const Icon = opt.icon
-              const active = prefs.theme === opt.id
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => void onUpdatePrefs({ theme: opt.id })}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 transition ${
-                    active
-                      ? 'bg-white text-zinc-900 shadow-xs dark:bg-zinc-800 dark:text-zinc-100'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {opt.label}
-                </button>
-              )
-            })}
-          </div>
         </div>
       </section>
     </div>

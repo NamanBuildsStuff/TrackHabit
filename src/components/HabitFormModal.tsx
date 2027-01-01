@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { CheckSquare, Clock, Hash, Plus, Type, X } from 'lucide-react'
+import { CheckSquare, Clock, Hash, Plus, Smile, Type, X } from 'lucide-react'
 import {
+  CURATED_EMOJIS,
   HABIT_COLORS,
   WEEKDAYS,
+  type EmojiStyle,
   type EntryType,
   type Habit,
   type HabitInput,
@@ -12,6 +14,8 @@ import { formatTime12h } from '../lib/dates'
 
 interface HabitFormModalProps {
   initialHabit?: Habit | null
+  emojiStyle: EmojiStyle
+  onChangeEmojiStyle: (style: EmojiStyle) => void
   onSave: (input: HabitInput) => Promise<void> | void
   onClose: () => void
 }
@@ -22,6 +26,7 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     preset: {
       name: 'Weight Check',
       description: 'Morning weigh-in',
+      emoji: '⚖️',
       entry_type: 'number',
       unit: 'kg',
       target_value: 70,
@@ -36,6 +41,7 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     preset: {
       name: 'Morning Walk',
       description: '20 minutes outside',
+      emoji: '🚶',
       entry_type: 'checkbox',
       reminder_times: ['07:30'],
       schedule_days: [0, 1, 2, 3, 4, 5, 6],
@@ -47,6 +53,7 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     preset: {
       name: 'Drink Water',
       description: 'Daily hydration goal',
+      emoji: '💧',
       entry_type: 'number',
       unit: 'L',
       target_value: 2.5,
@@ -61,6 +68,7 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     preset: {
       name: 'Daily Highlight',
       description: 'One line on what went well',
+      emoji: '✨',
       entry_type: 'text',
       reminder_times: ['21:30'],
       schedule_days: [0, 1, 2, 3, 4, 5, 6],
@@ -69,9 +77,17 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
   },
 ]
 
-export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModalProps) {
+export function HabitFormModal({
+  initialHabit,
+  emojiStyle,
+  onChangeEmojiStyle,
+  onSave,
+  onClose,
+}: HabitFormModalProps) {
   const [name, setName] = useState(initialHabit?.name ?? '')
   const [description, setDescription] = useState(initialHabit?.description ?? '')
+  const [emoji, setEmoji] = useState(initialHabit?.emoji ?? '')
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const [entryType, setEntryType] = useState<EntryType>(initialHabit?.entry_type ?? 'checkbox')
   const [unit, setUnit] = useState(initialHabit?.unit ?? '')
   const [targetValue, setTargetValue] = useState(
@@ -93,6 +109,7 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
   function applyTemplate(preset: HabitInput) {
     setName(preset.name)
     setDescription(preset.description ?? '')
+    setEmoji(preset.emoji ?? '')
     setEntryType(preset.entry_type)
     setUnit(preset.unit ?? '')
     setTargetValue(preset.target_value != null ? String(preset.target_value) : '')
@@ -115,7 +132,7 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
 
   function toggleDay(day: number) {
     if (scheduleDays.includes(day)) {
-      if (scheduleDays.length === 1) return // keep at least 1 day
+      if (scheduleDays.length === 1) return
       setScheduleDays(scheduleDays.filter((d) => d !== day))
     } else {
       setScheduleDays([...scheduleDays, day].sort((a, b) => a - b))
@@ -135,6 +152,7 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
       await onSave({
         name: name.trim(),
         description: description.trim() || null,
+        emoji: emoji.trim() || null,
         entry_type: entryType,
         unit: entryType === 'number' ? unit.trim() || null : null,
         target_value: parsedTarget,
@@ -155,17 +173,18 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
         role="dialog"
         aria-modal="true"
         aria-label={initialHabit ? 'Edit habit' : 'New habit'}
-        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-zinc-200 bg-white p-5 shadow-xl sm:rounded-2xl sm:p-6 dark:border-zinc-800 dark:bg-zinc-900"
+        className="th-card max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-xl sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+          <h2 className="text-base font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
             {initialHabit ? 'Edit habit' : 'New habit'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="rounded-lg p-1.5 opacity-70 transition hover:opacity-100"
+            style={{ color: 'var(--th-muted)' }}
           >
             <X className="h-4.5 w-4.5" />
           </button>
@@ -173,7 +192,10 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
 
         {!initialHabit && (
           <div className="mb-5">
-            <p className="mb-2 text-[11px] font-medium tracking-wider text-zinc-400 uppercase">
+            <p
+              className="mb-2 text-[11px] font-medium tracking-wider uppercase"
+              style={{ color: 'var(--th-muted)' }}
+            >
               Quick templates
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -182,9 +204,12 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
                   key={tpl.label}
                   type="button"
                   onClick={() => applyTemplate(tpl.preset)}
-                  className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-700 transition hover:border-zinc-400 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-600"
+                  className="th-btn-secondary inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
                 >
-                  + {tpl.label}
+                  <span className={emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}>
+                    {tpl.preset.emoji}
+                  </span>
+                  {tpl.label}
                 </button>
               ))}
             </div>
@@ -192,24 +217,138 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Emoji + Habit name row */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-              Habit name
+            <label
+              className="mb-1.5 block text-xs font-medium"
+              style={{ color: 'var(--th-muted)' }}
+            >
+              Icon & habit name
             </label>
-            <input
-              type="text"
-              required
-              maxLength={120}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Weight Check, Read 20 pages, Meditate"
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
-            />
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowEmojiPicker((v) => !v)}
+                title="Pick emoji"
+                aria-label="Choose habit emoji"
+                className="th-btn-secondary flex h-10 w-11 shrink-0 items-center justify-center text-lg"
+              >
+                {emoji ? (
+                  <span className={emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}>{emoji}</span>
+                ) : (
+                  <Smile className="h-4.5 w-4.5" style={{ color: 'var(--th-muted)' }} />
+                )}
+              </button>
+
+              <input
+                type="text"
+                required
+                maxLength={120}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Weight Check, Read 20 pages, Meditate"
+                className="th-input flex-1 px-3.5 py-2.5 text-sm"
+              />
+            </div>
+
+            {showEmojiPicker && (
+              <div
+                className="th-surface-alt mt-2.5 rounded-2xl border p-3"
+                style={{ borderColor: 'var(--th-border)' }}
+              >
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={emoji}
+                      onChange={(e) => setEmoji(e.target.value.slice(0, 4))}
+                      placeholder="Any emoji..."
+                      className="th-input w-24 px-2.5 py-1 text-center text-sm"
+                    />
+                    {emoji && (
+                      <button
+                        type="button"
+                        onClick={() => setEmoji('')}
+                        className="rounded-lg px-2 py-1 text-[11px] font-medium"
+                        style={{ color: 'var(--th-muted)' }}
+                      >
+                        Use default icon
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Color vs Grayscale emoji toggle */}
+                  <div
+                    className="inline-flex rounded-lg border p-0.5 text-[11px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--th-surface)',
+                      borderColor: 'var(--th-border)',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onChangeEmojiStyle('color')}
+                      className="rounded-md px-2 py-0.5 transition"
+                      style={
+                        emojiStyle === 'color'
+                          ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                          : { color: 'var(--th-muted)' }
+                      }
+                    >
+                      Color
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onChangeEmojiStyle('grayscale')}
+                      className="rounded-md px-2 py-0.5 transition"
+                      style={
+                        emojiStyle === 'grayscale'
+                          ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                          : { color: 'var(--th-muted)' }
+                      }
+                    >
+                      Grayscale
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-8 gap-1">
+                  {CURATED_EMOJIS.map((item) => {
+                    const selected = emoji === item
+                    return (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => {
+                          setEmoji(item)
+                          setShowEmojiPicker(false)
+                        }}
+                        className="flex h-9 items-center justify-center rounded-xl text-lg transition hover:scale-110"
+                        style={
+                          selected
+                            ? {
+                                backgroundColor: 'var(--th-accent)',
+                              }
+                            : { backgroundColor: 'var(--th-surface)' }
+                        }
+                      >
+                        <span className={emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}>
+                          {item}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-              Cue or short note <span className="text-zinc-400">(optional)</span>
+            <label
+              className="mb-1.5 block text-xs font-medium"
+              style={{ color: 'var(--th-muted)' }}
+            >
+              Cue or short note <span className="opacity-70">(optional)</span>
             </label>
             <input
               type="text"
@@ -217,13 +356,16 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Right after waking up"
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
+              className="th-input w-full px-3.5 py-2 text-sm"
             />
           </div>
 
           {/* Entry type */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+            <label
+              className="mb-1.5 block text-xs font-medium"
+              style={{ color: 'var(--th-muted)' }}
+            >
               Entry type
             </label>
             <div className="grid grid-cols-3 gap-2">
@@ -241,21 +383,24 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
                     key={item.id}
                     type="button"
                     onClick={() => setEntryType(item.id)}
-                    className={`flex flex-col items-start rounded-xl border p-2.5 text-left transition ${
+                    className="th-control flex flex-col items-start border p-2.5 text-left transition"
+                    style={
                       active
-                        ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                        : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:border-zinc-700'
-                    }`}
+                        ? {
+                            backgroundColor: 'var(--th-accent)',
+                            borderColor: 'var(--th-accent)',
+                            color: 'var(--th-accent-fg)',
+                          }
+                        : {
+                            backgroundColor: 'var(--th-surface)',
+                            borderColor: 'var(--th-border)',
+                            color: 'var(--th-text)',
+                          }
+                    }
                   >
                     <Icon className="mb-1.5 h-4 w-4" />
                     <span className="text-xs font-semibold">{item.label}</span>
-                    <span
-                      className={`text-[10px] ${
-                        active ? 'text-zinc-300 dark:text-zinc-600' : 'text-zinc-400'
-                      }`}
-                    >
-                      {item.sub}
-                    </span>
+                    <span className="text-[10px] opacity-70">{item.sub}</span>
                   </button>
                 )
               })}
@@ -264,35 +409,44 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
 
           {/* Number config */}
           {entryType === 'number' && (
-            <div className="grid grid-cols-3 gap-2.5 rounded-xl border border-zinc-200/80 bg-zinc-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/60">
+            <div
+              className="th-surface-alt grid grid-cols-3 gap-2.5 rounded-xl border p-3"
+              style={{ borderColor: 'var(--th-border)' }}
+            >
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-500">Unit</label>
+                <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                  Unit
+                </label>
                 <input
                   type="text"
                   maxLength={20}
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="kg, min, L"
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="th-input w-full px-2.5 py-1.5 text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-500">Target</label>
+                <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                  Target
+                </label>
                 <input
                   type="number"
                   step="any"
                   value={targetValue}
                   onChange={(e) => setTargetValue(e.target.value)}
                   placeholder="e.g. 70"
-                  className="font-mono-nums w-full rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="th-input font-mono-nums w-full px-2.5 py-1.5 text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-zinc-500">Goal rule</label>
+                <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                  Goal rule
+                </label>
                 <select
                   value={targetDirection}
                   onChange={(e) => setTargetDirection(e.target.value as TargetDirection)}
-                  className="w-full rounded-lg border border-zinc-200 bg-white px-2 py-1.5 text-xs text-zinc-900 outline-none focus:border-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+                  className="th-input w-full px-2 py-1.5 text-xs"
                 >
                   <option value="at_least">At least ≥</option>
                   <option value="at_most">At most ≤</option>
@@ -304,23 +458,29 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
 
           {/* Reminder times */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-              Reminder times <span className="text-zinc-400">(optional, add one or more)</span>
+            <label
+              className="mb-1.5 block text-xs font-medium"
+              style={{ color: 'var(--th-muted)' }}
+            >
+              Reminder times <span className="opacity-70">(optional, add one or more)</span>
             </label>
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Clock className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
+                <Clock
+                  className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                  style={{ color: 'var(--th-muted)' }}
+                />
                 <input
                   type="time"
                   value={newTime}
                   onChange={(e) => setNewTime(e.target.value)}
-                  className="font-mono-nums w-full rounded-xl border border-zinc-200 bg-zinc-50/50 py-2 pr-3 pl-9 text-xs text-zinc-900 outline-none focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
+                  className="th-input font-mono-nums w-full py-2 pr-3 pl-9 text-xs"
                 />
               </div>
               <button
                 type="button"
                 onClick={addReminderTime}
-                className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium text-zinc-800 transition hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700"
+                className="th-btn-secondary inline-flex items-center gap-1 px-3 py-2 text-xs font-medium"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add time
@@ -331,13 +491,14 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
                 {reminderTimes.map((t) => (
                   <span
                     key={t}
-                    className="font-mono-nums inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                    className="th-surface-alt font-mono-nums inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs"
+                    style={{ color: 'var(--th-text)' }}
                   >
                     {formatTime12h(t)}
                     <button
                       type="button"
                       onClick={() => removeReminderTime(t)}
-                      className="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-100"
+                      className="opacity-60 hover:opacity-100"
                       aria-label={`Remove ${t}`}
                     >
                       <X className="h-3 w-3" />
@@ -351,14 +512,14 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
           {/* Schedule days */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
-              <label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <label className="text-xs font-medium" style={{ color: 'var(--th-muted)' }}>
                 Repeat on
               </label>
-              <div className="flex gap-2 text-[11px] text-zinc-500">
+              <div className="flex gap-2 text-[11px]" style={{ color: 'var(--th-muted)' }}>
                 <button
                   type="button"
                   onClick={() => setScheduleDays([0, 1, 2, 3, 4, 5, 6])}
-                  className="hover:text-zinc-900 dark:hover:text-zinc-100"
+                  className="hover:underline"
                 >
                   Every day
                 </button>
@@ -366,7 +527,7 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
                 <button
                   type="button"
                   onClick={() => setScheduleDays([1, 2, 3, 4, 5])}
-                  className="hover:text-zinc-900 dark:hover:text-zinc-100"
+                  className="hover:underline"
                 >
                   Weekdays
                 </button>
@@ -380,11 +541,20 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
                     key={d.day}
                     type="button"
                     onClick={() => toggleDay(d.day)}
-                    className={`rounded-xl py-2 text-xs font-medium transition ${
+                    className="th-control border py-2 text-xs font-medium transition"
+                    style={
                       selected
-                        ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                        : 'border border-zinc-200 bg-white text-zinc-500 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400'
-                    }`}
+                        ? {
+                            backgroundColor: 'var(--th-accent)',
+                            borderColor: 'var(--th-accent)',
+                            color: 'var(--th-accent-fg)',
+                          }
+                        : {
+                            backgroundColor: 'var(--th-surface)',
+                            borderColor: 'var(--th-border)',
+                            color: 'var(--th-muted)',
+                          }
+                    }
                   >
                     {d.short}
                   </button>
@@ -395,7 +565,10 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
 
           {/* Color accent */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+            <label
+              className="mb-1.5 block text-xs font-medium"
+              style={{ color: 'var(--th-muted)' }}
+            >
               Graph & accent color
             </label>
             <div className="flex flex-wrap items-center gap-2">
@@ -406,11 +579,12 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
                   title={swatch.name}
                   onClick={() => setColor(swatch.value)}
                   className={`h-7 w-7 rounded-full transition ${
-                    color === swatch.value
-                      ? 'scale-110 ring-2 ring-zinc-900 ring-offset-2 dark:ring-zinc-100 dark:ring-offset-zinc-900'
-                      : 'opacity-80 hover:opacity-100'
+                    color === swatch.value ? 'scale-110 ring-2 ring-offset-2' : 'opacity-80 hover:opacity-100'
                   }`}
-                  style={{ backgroundColor: swatch.value }}
+                  style={{
+                    backgroundColor: swatch.value,
+                    boxShadow: color === swatch.value ? '0 0 0 2px var(--th-surface), 0 0 0 4px var(--th-accent)' : undefined,
+                  }}
                 />
               ))}
             </div>
@@ -420,14 +594,15 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl px-4 py-2.5 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              className="rounded-xl px-4 py-2.5 text-sm font-medium"
+              style={{ color: 'var(--th-muted)' }}
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="rounded-xl bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="th-btn-primary px-5 py-2.5 text-sm font-medium disabled:opacity-50"
             >
               {saving ? 'Saving...' : initialHabit ? 'Save changes' : 'Create habit'}
             </button>

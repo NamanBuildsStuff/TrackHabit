@@ -1,14 +1,17 @@
 import { supabase } from './supabase'
 import { addDays, getTodayKey, normalizeTime } from './dates'
-import type {
-  EntryType,
-  Habit,
-  HabitEntry,
-  HabitEntryInput,
-  HabitInput,
-  TargetDirection,
-  ThemeMode,
-  UserPreferences,
+import { mergeUiConfig } from './themes'
+import type { Json } from '../types/database'
+import {
+  DEFAULT_UI_CONFIG,
+  type EntryType,
+  type Habit,
+  type HabitEntry,
+  type HabitEntryInput,
+  type HabitInput,
+  type TargetDirection,
+  type ThemeMode,
+  type UserPreferences,
 } from '../types/habit'
 
 const LOCAL_HABITS_KEY = 'trackhabit.local.habits.v1'
@@ -19,6 +22,7 @@ function mapHabitRow(row: {
   id: number
   name: string
   description: string | null
+  emoji?: string | null
   entry_type: string
   unit: string | null
   target_value: number | null
@@ -35,6 +39,7 @@ function mapHabitRow(row: {
     id: row.id,
     name: row.name,
     description: row.description,
+    emoji: row.emoji ?? null,
     entry_type: row.entry_type as EntryType,
     unit: row.unit,
     target_value: row.target_value !== null ? Number(row.target_value) : null,
@@ -71,6 +76,16 @@ function mapEntryRow(row: {
   }
 }
 
+export function getDefaultPrefs(): UserPreferences {
+  return {
+    notifications_enabled: false,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    theme: 'system',
+    display_name: '',
+    ui_config: { ...DEFAULT_UI_CONFIG },
+  }
+}
+
 export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } {
   const now = new Date().toISOString()
   const today = getTodayKey()
@@ -80,6 +95,7 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
       id: 1,
       name: 'Morning Walk',
       description: '20 minutes outside before checking messages',
+      emoji: '🚶',
       entry_type: 'checkbox',
       unit: null,
       target_value: null,
@@ -96,6 +112,7 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
       id: 2,
       name: 'Weight Check',
       description: 'Morning weigh-in after waking up',
+      emoji: '⚖️',
       entry_type: 'number',
       unit: 'kg',
       target_value: 71.0,
@@ -112,6 +129,7 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
       id: 3,
       name: 'Deep Reading',
       description: 'Focused book reading before bed',
+      emoji: '📖',
       entry_type: 'number',
       unit: 'pages',
       target_value: 20,
@@ -128,6 +146,7 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
       id: 4,
       name: 'Daily Highlight',
       description: 'One line on what went well today',
+      emoji: '✨',
       entry_type: 'text',
       unit: null,
       target_value: null,
@@ -162,7 +181,6 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
     const d = addDays(today, -i)
     const idx = 13 - i
 
-    // Walk: consistent with a couple of natural misses
     if (i !== 9 && i !== 5) {
       entries.push({
         id: entryId++,
@@ -176,7 +194,6 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
       })
     }
 
-    // Weight check
     if (i !== 7) {
       entries.push({
         id: entryId++,
@@ -190,7 +207,6 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
       })
     }
 
-    // Deep reading
     if (i !== 11 && i !== 6) {
       entries.push({
         id: entryId++,
@@ -204,7 +220,6 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
       })
     }
 
-    // Daily highlight
     if (i <= 7 && i !== 4) {
       entries.push({
         id: entryId++,
@@ -222,34 +237,42 @@ export function buildDemoSeedData(): { habits: Habit[]; entries: HabitEntry[] } 
   return { habits, entries }
 }
 
-// Local storage helpers
 export function loadLocalData(): {
   habits: Habit[]
   entries: HabitEntry[]
   prefs: UserPreferences
 } {
-  const defaultPrefs: UserPreferences = {
-    notifications_enabled: false,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    theme: 'system',
-  }
+  const defaultPrefs = getDefaultPrefs()
 
   try {
     const rawHabits = localStorage.getItem(LOCAL_HABITS_KEY)
     const rawEntries = localStorage.getItem(LOCAL_ENTRIES_KEY)
     const rawPrefs = localStorage.getItem(LOCAL_PREFS_KEY)
 
+    const parsedPrefs = rawPrefs ? (JSON.parse(rawPrefs) as Partial<UserPreferences>) : null
+    const mergedPrefs: UserPreferences = {
+      ...defaultPrefs,
+      ...parsedPrefs,
+      display_name: parsedPrefs?.display_name ?? '',
+      ui_config: mergeUiConfig(parsedPrefs?.ui_config),
+    }
+
     if (!rawHabits) {
       const seed = buildDemoSeedData()
       localStorage.setItem(LOCAL_HABITS_KEY, JSON.stringify(seed.habits))
       localStorage.setItem(LOCAL_ENTRIES_KEY, JSON.stringify(seed.entries))
-      return { habits: seed.habits, entries: seed.entries, prefs: defaultPrefs }
+      return { habits: seed.habits, entries: seed.entries, prefs: mergedPrefs }
     }
 
+    const parsedHabits = (JSON.parse(rawHabits) as Habit[]).map((h) => ({
+      ...h,
+      emoji: h.emoji ?? null,
+    }))
+
     return {
-      habits: JSON.parse(rawHabits) as Habit[],
+      habits: parsedHabits,
       entries: rawEntries ? (JSON.parse(rawEntries) as HabitEntry[]) : [],
-      prefs: rawPrefs ? { ...defaultPrefs, ...(JSON.parse(rawPrefs) as Partial<UserPreferences>) } : defaultPrefs,
+      prefs: mergedPrefs,
     }
   } catch {
     const seed = buildDemoSeedData()
@@ -285,17 +308,12 @@ export function clearLocalData() {
   localStorage.removeItem(LOCAL_ENTRIES_KEY)
 }
 
-// Cloud Supabase CRUD
 export async function fetchCloudData(): Promise<{
   habits: Habit[]
   entries: HabitEntry[]
   prefs: UserPreferences
 }> {
-  const defaultPrefs: UserPreferences = {
-    notifications_enabled: false,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    theme: 'system',
-  }
+  const defaultPrefs = getDefaultPrefs()
 
   const [habitsRes, entriesRes, prefsRes] = await Promise.all([
     supabase
@@ -318,6 +336,8 @@ export async function fetchCloudData(): Promise<{
         notifications_enabled: prefsRes.data.notifications_enabled,
         timezone: prefsRes.data.timezone,
         theme: prefsRes.data.theme as ThemeMode,
+        display_name: prefsRes.data.display_name ?? '',
+        ui_config: mergeUiConfig(prefsRes.data.ui_config),
       }
     : defaultPrefs
 
@@ -334,6 +354,7 @@ export async function createCloudHabit(input: HabitInput, sortOrder: number): Pr
     .insert({
       name: input.name.trim(),
       description: input.description?.trim() || null,
+      emoji: input.emoji?.trim() || null,
       entry_type: input.entry_type,
       unit: input.entry_type === 'number' ? input.unit?.trim() || null : null,
       target_value:
@@ -360,6 +381,7 @@ export async function updateCloudHabit(
   const updatePayload: Record<string, unknown> = {}
   if (patch.name !== undefined) updatePayload.name = patch.name.trim()
   if (patch.description !== undefined) updatePayload.description = patch.description?.trim() || null
+  if (patch.emoji !== undefined) updatePayload.emoji = patch.emoji?.trim() || null
   if (patch.entry_type !== undefined) updatePayload.entry_type = patch.entry_type
   if (patch.unit !== undefined) updatePayload.unit = patch.unit?.trim() || null
   if (patch.target_value !== undefined) updatePayload.target_value = patch.target_value
@@ -428,6 +450,8 @@ export async function saveCloudPrefs(prefs: UserPreferences): Promise<void> {
       notifications_enabled: prefs.notifications_enabled,
       timezone: prefs.timezone,
       theme: prefs.theme,
+      display_name: prefs.display_name.trim() || null,
+      ui_config: prefs.ui_config as unknown as Json,
     },
     { onConflict: 'user_id' }
   )
@@ -445,6 +469,7 @@ export async function migrateLocalDataToCloud(): Promise<{ importedHabits: numbe
       {
         name: h.name,
         description: h.description,
+        emoji: h.emoji,
         entry_type: h.entry_type,
         unit: h.unit,
         target_value: h.target_value,

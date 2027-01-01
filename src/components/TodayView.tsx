@@ -9,45 +9,56 @@ import {
   Pencil,
   Plus,
   Type,
+  User,
 } from 'lucide-react'
 import {
   addDays,
   calculateStreak,
   formatFullDate,
+  formatMonthYear,
   formatReadableDate,
   formatTime12h,
+  getCalendarWeek,
+  getTimeGreeting,
   getTodayKey,
-  getWeekStrip,
   isEntryCompleted,
   isEntryLogged,
   isHabitScheduledForDate,
   parseDateKey,
 } from '../lib/dates'
-import type { Habit, HabitEntry, HabitEntryInput } from '../types/habit'
+import type { EmojiStyle, Habit, HabitEntry, HabitEntryInput } from '../types/habit'
 
 interface TodayViewProps {
   habits: Habit[]
   entries: HabitEntry[]
   selectedDate: string
+  displayName: string
+  emojiStyle: EmojiStyle
   onSelectDate: (dateKey: string) => void
   onSaveEntry: (input: HabitEntryInput) => Promise<void> | void
   onClearEntry: (habitId: number, entryDate: string) => Promise<void> | void
   onAddHabit: () => void
   onEditHabit: (habit: Habit) => void
+  onOpenProfile: () => void
 }
+
+const WEEKDAY_LABELS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const
 
 export function TodayView({
   habits,
   entries,
   selectedDate,
+  displayName,
+  emojiStyle,
   onSelectDate,
   onSaveEntry,
   onClearEntry,
   onAddHabit,
   onEditHabit,
+  onOpenProfile,
 }: TodayViewProps) {
   const today = getTodayKey()
-  const weekDays = useMemo(() => getWeekStrip(selectedDate), [selectedDate])
+  const calendarWeek = useMemo(() => getCalendarWeek(selectedDate), [selectedDate])
 
   const scheduledHabits = useMemo(() => {
     return habits
@@ -77,57 +88,98 @@ export function TodayView({
   const progressPct =
     scheduledHabits.length > 0 ? Math.round((completedCount / scheduledHabits.length) * 100) : 0
 
+  const greetingLine = getTimeGreeting()
+  const resolvedName = displayName.trim() || 'there'
+
+  const canGoNextWeek = calendarWeek[6] < today
+
   return (
-    <div className="space-y-5">
-      {/* Date header & quick switcher */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-                {formatReadableDate(selectedDate)}
-              </h2>
-              {selectedDate !== today && (
-                <button
-                  type="button"
-                  onClick={() => onSelectDate(today)}
-                  className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 transition hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700"
-                >
-                  Back to today
-                </button>
-              )}
-            </div>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">{formatFullDate(selectedDate)}</p>
+    <div className="space-y-6">
+      {/* Minimalistic Editorial Greeting Header */}
+      <section className="flex items-start justify-between gap-4 pt-1">
+        <div>
+          <h1
+            className="text-[28px] leading-[1.14] font-semibold tracking-[-0.03em] sm:text-[32px]"
+            style={{ color: 'var(--th-text)' }}
+          >
+            <span className="block font-normal opacity-80">{greetingLine}</span>
+            <span className="block">{resolvedName}</span>
+          </h1>
+          <p className="mt-2 text-xs font-medium" style={{ color: 'var(--th-muted)' }}>
+            {formatFullDate(selectedDate)}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          title="Personalize name, theme & settings"
+          aria-label="Personalize profile and theme"
+          className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition hover:scale-[1.03]"
+          style={{
+            backgroundColor: 'var(--th-surface)',
+            borderColor: 'var(--th-border)',
+            color: 'var(--th-text)',
+          }}
+        >
+          <User className="h-5 w-5 stroke-[1.8]" />
+        </button>
+      </section>
+
+      {/* Redesigned Mon–Sun Calendar Strip Card */}
+      <section className="th-card p-4 sm:p-5">
+        {/* Top subtle bar: Month / Day label + arrows */}
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
+              {selectedDate === today ? formatMonthYear(selectedDate) : formatReadableDate(selectedDate)}
+            </span>
+            {selectedDate !== today && (
+              <button
+                type="button"
+                onClick={() => onSelectDate(today)}
+                className="th-surface-alt rounded-full px-2.5 py-0.5 text-[11px] font-medium transition hover:opacity-80"
+                style={{ color: 'var(--th-text)' }}
+              >
+                Today
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => onSelectDate(addDays(selectedDate, -1))}
-              aria-label="Previous day"
-              className="rounded-xl border border-zinc-200 p-2 text-zinc-600 transition hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              onClick={() => onSelectDate(addDays(selectedDate, -7))}
+              aria-label="Previous week"
+              className="th-btn-secondary p-1.5"
+              style={{ color: 'var(--th-muted)' }}
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => onSelectDate(addDays(selectedDate, 1))}
-              disabled={selectedDate >= today}
-              aria-label="Next day"
-              className="rounded-xl border border-zinc-200 p-2 text-zinc-600 transition hover:bg-zinc-50 disabled:opacity-35 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+              onClick={() => {
+                const next = addDays(selectedDate, 7)
+                onSelectDate(next > today ? today : next)
+              }}
+              disabled={!canGoNextWeek}
+              aria-label="Next week"
+              className="th-btn-secondary p-1.5 disabled:opacity-30"
+              style={{ color: 'var(--th-muted)' }}
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* 7-day interactive strip */}
-        <div className="mt-4 grid grid-cols-7 gap-1.5">
-          {weekDays.map((dayKey) => {
+        {/* MON – SUN clean calendar row with circular selected pill & square completion pips */}
+        <div className="grid grid-cols-7 gap-1">
+          {calendarWeek.map((dayKey, idx) => {
             const d = parseDateKey(dayKey)
             const isSelected = dayKey === selectedDate
             const isToday = dayKey === today
             const isFuture = dayKey > today
+
             const dayScheduled = habits.filter((h) => isHabitScheduledForDate(h, dayKey))
             const dayDone = dayScheduled.filter((h) =>
               isEntryLogged(
@@ -135,7 +187,9 @@ export function TodayView({
                 entries.find((e) => e.habit_id === h.id && e.entry_date === dayKey)
               )
             ).length
-            const allDone = dayScheduled.length > 0 && dayDone === dayScheduled.length
+
+            const greenPips = Math.min(dayDone, 4)
+            const showMissedPip = !isFuture && !isToday && dayScheduled.length > 0 && dayDone === 0
 
             return (
               <button
@@ -143,47 +197,79 @@ export function TodayView({
                 type="button"
                 disabled={isFuture}
                 onClick={() => onSelectDate(dayKey)}
-                className={`flex flex-col items-center rounded-xl py-2 transition disabled:opacity-30 ${
-                  isSelected
-                    ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'hover:bg-zinc-100 dark:hover:bg-zinc-800/80'
-                }`}
+                className="group flex flex-col items-center py-1 transition disabled:cursor-default disabled:opacity-30"
               >
                 <span
-                  className={`text-[10px] font-medium uppercase ${
-                    isSelected ? 'text-zinc-300 dark:text-zinc-600' : 'text-zinc-400'
-                  }`}
+                  className="text-[10px] font-semibold tracking-[0.06em] uppercase"
+                  style={{
+                    color: isSelected ? 'var(--th-text)' : 'var(--th-muted)',
+                    opacity: isSelected ? 1 : 0.85,
+                  }}
                 >
-                  {d.toLocaleDateString(undefined, { weekday: 'narrow' })}
+                  {WEEKDAY_LABELS[idx]}
                 </span>
-                <span className="font-mono-nums mt-0.5 text-sm font-semibold">{d.getDate()}</span>
+
                 <span
-                  className={`mt-1 h-1.5 w-1.5 rounded-full ${
-                    allDone
-                      ? 'bg-emerald-500'
-                      : dayDone > 0
-                        ? isSelected
-                          ? 'bg-zinc-400 dark:bg-zinc-500'
-                          : 'bg-zinc-400 dark:bg-zinc-600'
-                        : isToday
-                          ? 'bg-zinc-300 dark:bg-zinc-700'
-                          : 'bg-transparent'
+                  className={`font-mono-nums mt-2 flex h-9 w-9 items-center justify-center rounded-full text-sm font-medium transition-all ${
+                    isSelected
+                      ? 'font-semibold shadow-xs'
+                      : isToday
+                        ? 'ring-1 ring-inset'
+                        : 'group-hover:bg-black/5 dark:group-hover:bg-white/8'
                   }`}
-                />
+                  style={
+                    isSelected
+                      ? {
+                          backgroundColor: 'var(--th-accent)',
+                          color: 'var(--th-accent-fg)',
+                        }
+                      : isToday
+                        ? {
+                            color: 'var(--th-text)',
+                            borderColor: 'var(--th-border-strong)',
+                          }
+                        : { color: 'var(--th-text)' }
+                  }
+                >
+                  {d.getDate()}
+                </span>
+
+                {/* Tiny rounded-square activity pips */}
+                <div className="mt-2 flex h-2 items-center justify-center gap-0.5">
+                  {greenPips > 0 ? (
+                    Array.from({ length: greenPips }).map((_, pipIdx) => (
+                      <span
+                        key={pipIdx}
+                        className="h-1.5 w-1.5 rounded-[3px] bg-emerald-500 shadow-[inset_0_-1px_0_rgba(0,0,0,0.18)]"
+                      />
+                    ))
+                  ) : showMissedPip ? (
+                    <span
+                      className="h-1.5 w-1.5 rounded-[3px] opacity-45"
+                      style={{ backgroundColor: 'var(--th-muted)' }}
+                    />
+                  ) : null}
+                </div>
               </button>
             )
           })}
         </div>
 
-        {/* Daily progress bar */}
-        <div className="mt-4 flex items-center gap-3">
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
+        {/* Sleek daily completion bar */}
+        <div
+          className="mt-4 flex items-center gap-3 border-t pt-3.5"
+          style={{ borderColor: 'var(--th-border)' }}
+        >
+          <div className="th-surface-alt h-1.5 flex-1 overflow-hidden rounded-full">
             <div
-              className="h-full rounded-full bg-zinc-900 transition-all duration-300 dark:bg-zinc-100"
-              style={{ width: `${progressPct}%` }}
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor: 'var(--th-accent)',
+              }}
             />
           </div>
-          <span className="font-mono-nums text-xs font-medium text-zinc-500 dark:text-zinc-400">
+          <span className="font-mono-nums text-xs font-medium" style={{ color: 'var(--th-muted)' }}>
             {completedCount}/{scheduledHabits.length}
           </span>
         </div>
@@ -191,19 +277,22 @@ export function TodayView({
 
       {/* Habits list */}
       {scheduledHabits.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-zinc-300 bg-white/60 px-6 py-12 text-center dark:border-zinc-800 dark:bg-zinc-900/40">
-          <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
+        <div
+          className="th-card border-dashed px-6 py-12 text-center"
+          style={{ backgroundColor: 'var(--th-surface)' }}
+        >
+          <p className="text-sm font-medium" style={{ color: 'var(--th-text)' }}>
             {habits.filter((h) => !h.is_archived).length === 0
               ? 'No habits yet'
               : 'Nothing scheduled for this day'}
           </p>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Add daily habits with checkboxes, numbers (like weight), or text logs.
+          <p className="mt-1 text-xs" style={{ color: 'var(--th-muted)' }}>
+            Add daily habits with checkboxes, digits (like weight), or text logs.
           </p>
           <button
             type="button"
             onClick={onAddHabit}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+            className="th-btn-primary mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium"
           >
             <Plus className="h-3.5 w-3.5" />
             Add habit
@@ -214,7 +303,6 @@ export function TodayView({
           {scheduledHabits.map((habit) => {
             const entry = entryByHabit.get(habit.id)
             const streak = calculateStreak(habit, entries, selectedDate)
-            // Find previous numeric entry for delta display
             const previousNumeric =
               habit.entry_type === 'number'
                 ? entries
@@ -235,6 +323,7 @@ export function TodayView({
                 streak={streak.current}
                 previousNumeric={previousNumeric}
                 selectedDate={selectedDate}
+                emojiStyle={emojiStyle}
                 onSaveEntry={onSaveEntry}
                 onClearEntry={onClearEntry}
                 onEdit={() => onEditHabit(habit)}
@@ -253,6 +342,7 @@ interface HabitCardProps {
   streak: number
   previousNumeric: number | null
   selectedDate: string
+  emojiStyle: EmojiStyle
   onSaveEntry: (input: HabitEntryInput) => Promise<void> | void
   onClearEntry: (habitId: number, entryDate: string) => Promise<void> | void
   onEdit: () => void
@@ -264,6 +354,7 @@ function HabitCard({
   streak,
   previousNumeric,
   selectedDate,
+  emojiStyle,
   onSaveEntry,
   onClearEntry,
   onEdit,
@@ -288,6 +379,7 @@ function HabitCard({
 
   const logged = isEntryLogged(habit, entry)
   const targetMet = isEntryCompleted(habit, entry)
+  const hasEmoji = Boolean(habit.emoji && habit.emoji.trim().length > 0)
 
   async function toggleCheckbox() {
     setSaving(true)
@@ -362,43 +454,81 @@ function HabitCard({
       : null
 
   return (
-    <div
-      className={`group rounded-2xl border bg-white p-4 transition dark:bg-zinc-900/70 ${
-        logged
-          ? 'border-zinc-200/90 dark:border-zinc-800'
-          : 'border-zinc-200/70 hover:border-zinc-300 dark:border-zinc-800/80 dark:hover:border-zinc-700'
-      }`}
-    >
+    <div className="th-card group p-4 transition-colors">
       <div className="flex items-start gap-3.5">
-        {/* Left control / indicator */}
+        {/* Left icon / checkbox control */}
         {habit.entry_type === 'checkbox' ? (
           <button
             type="button"
             disabled={saving}
             onClick={toggleCheckbox}
             aria-label={`Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`}
-            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border-2 transition ${
-              logged
-                ? 'border-transparent text-white shadow-xs'
-                : 'border-zinc-300 bg-transparent hover:border-zinc-500 dark:border-zinc-700 dark:hover:border-zinc-500'
+            className={`relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+              hasEmoji
+                ? 'border'
+                : logged
+                  ? 'border-transparent text-white shadow-xs'
+                  : 'border-2 bg-transparent'
             }`}
-            style={logged ? { backgroundColor: habit.color } : undefined}
+            style={
+              hasEmoji
+                ? {
+                    backgroundColor: logged ? `${habit.color}1c` : 'var(--th-surface-alt)',
+                    borderColor: logged ? habit.color : 'var(--th-border)',
+                  }
+                : logged
+                  ? { backgroundColor: habit.color }
+                  : { borderColor: 'var(--th-border-strong)' }
+            }
           >
-            {logged && <Check className="h-4 w-4 stroke-[3]" />}
+            {hasEmoji ? (
+              <>
+                <span
+                  className={`text-lg leading-none ${emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''} ${
+                    logged ? 'opacity-90' : ''
+                  }`}
+                >
+                  {habit.emoji}
+                </span>
+                {logged && (
+                  <span
+                    className="absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full text-white shadow-xs"
+                    style={{ backgroundColor: habit.color }}
+                  >
+                    <Check className="h-2.5 w-2.5 stroke-[3.5]" />
+                  </span>
+                )}
+              </>
+            ) : (
+              logged && <Check className="h-4 w-4 stroke-[3]" />
+            )}
           </button>
         ) : (
           <div
-            className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-white"
-            style={{
-              backgroundColor: logged ? habit.color : 'transparent',
-              border: logged ? 'none' : `1.5px solid ${habit.color}55`,
-              color: logged ? '#ffffff' : habit.color,
-            }}
+            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border"
+            style={
+              hasEmoji
+                ? {
+                    backgroundColor: logged ? `${habit.color}18` : 'var(--th-surface-alt)',
+                    borderColor: logged ? `${habit.color}66` : 'var(--th-border)',
+                  }
+                : {
+                    backgroundColor: logged ? habit.color : 'transparent',
+                    borderColor: logged ? 'transparent' : `${habit.color}55`,
+                    color: logged ? '#ffffff' : habit.color,
+                  }
+            }
           >
-            {habit.entry_type === 'number' ? (
-              <Hash className="h-3.5 w-3.5" />
+            {hasEmoji ? (
+              <span
+                className={`text-lg leading-none ${emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}`}
+              >
+                {habit.emoji}
+              </span>
+            ) : habit.entry_type === 'number' ? (
+              <Hash className="h-4 w-4" />
             ) : (
-              <Type className="h-3.5 w-3.5" />
+              <Type className="h-4 w-4" />
             )}
           </div>
         )}
@@ -410,22 +540,24 @@ function HabitCard({
               <div className="flex flex-wrap items-center gap-2">
                 <h3
                   className={`truncate text-sm font-semibold tracking-tight ${
-                    habit.entry_type === 'checkbox' && logged
-                      ? 'text-zinc-400 line-through dark:text-zinc-500'
-                      : 'text-zinc-900 dark:text-zinc-100'
+                    habit.entry_type === 'checkbox' && logged ? 'line-through opacity-50' : ''
                   }`}
+                  style={{ color: 'var(--th-text)' }}
                 >
                   {habit.name}
                 </h3>
                 {streak > 0 && (
-                  <span className="font-mono-nums inline-flex items-center gap-0.5 rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                  <span
+                    className="th-surface-alt font-mono-nums inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                    style={{ color: 'var(--th-muted)' }}
+                  >
                     <Flame className="h-3 w-3 text-amber-500" />
                     {streak}d
                   </span>
                 )}
               </div>
               {habit.description && (
-                <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <p className="mt-0.5 text-xs" style={{ color: 'var(--th-muted)' }}>
                   {habit.description}
                 </p>
               )}
@@ -433,7 +565,10 @@ function HabitCard({
 
             <div className="flex shrink-0 items-center gap-1.5">
               {habit.reminder_times.length > 0 && (
-                <span className="font-mono-nums hidden items-center gap-1 rounded-lg bg-zinc-100/90 px-2 py-1 text-[11px] text-zinc-500 sm:inline-flex dark:bg-zinc-800/80 dark:text-zinc-400">
+                <span
+                  className="th-surface-alt font-mono-nums hidden items-center gap-1 rounded-lg px-2 py-1 text-[11px] sm:inline-flex"
+                  style={{ color: 'var(--th-muted)' }}
+                >
                   <Clock className="h-3 w-3" />
                   {formatTime12h(habit.reminder_times[0])}
                   {habit.reminder_times.length > 1 ? ` +${habit.reminder_times.length - 1}` : ''}
@@ -443,7 +578,8 @@ function HabitCard({
                 type="button"
                 onClick={onEdit}
                 aria-label={`Edit ${habit.name}`}
-                className="rounded-lg p-1.5 text-zinc-400 opacity-70 transition hover:bg-zinc-100 hover:text-zinc-700 hover:opacity-100 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="rounded-lg p-1.5 opacity-60 transition hover:opacity-100"
+                style={{ color: 'var(--th-muted)' }}
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
@@ -456,7 +592,8 @@ function HabitCard({
               {habit.reminder_times.map((t) => (
                 <span
                   key={t}
-                  className="font-mono-nums inline-flex items-center gap-1 rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                  className="th-surface-alt font-mono-nums inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px]"
+                  style={{ color: 'var(--th-muted)' }}
                 >
                   <Clock className="h-2.5 w-2.5" />
                   {formatTime12h(t)}
@@ -479,10 +616,13 @@ function HabitCard({
                     if (e.key === 'Enter') void saveNumber()
                   }}
                   placeholder={previousNumeric !== null ? `${previousNumeric}` : '0'}
-                  className="font-mono-nums w-36 rounded-xl border border-zinc-200 bg-zinc-50/70 py-1.5 pr-14 pl-3 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
+                  className="th-input font-mono-nums w-36 py-1.5 pr-14 pl-3 text-sm font-medium"
                 />
                 {habit.unit && (
-                  <span className="pointer-events-none absolute right-3 text-xs text-zinc-400">
+                  <span
+                    className="pointer-events-none absolute right-3 text-xs"
+                    style={{ color: 'var(--th-muted)' }}
+                  >
                     {habit.unit}
                   </span>
                 )}
@@ -493,7 +633,7 @@ function HabitCard({
                   type="button"
                   disabled={saving || numDraft.trim() === ''}
                   onClick={() => void saveNumber()}
-                  className="rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                  className="th-btn-primary px-3 py-1.5 text-xs font-medium disabled:opacity-40"
                 >
                   {saving ? '...' : 'Log'}
                 </button>
@@ -502,10 +642,9 @@ function HabitCard({
               {habit.target_value !== null && (
                 <span
                   className={`font-mono-nums text-[11px] ${
-                    logged && targetMet
-                      ? 'font-medium text-emerald-600 dark:text-emerald-400'
-                      : 'text-zinc-400'
+                    logged && targetMet ? 'font-medium text-emerald-500' : ''
                   }`}
+                  style={!(logged && targetMet) ? { color: 'var(--th-muted)' } : undefined}
                 >
                   Goal:{' '}
                   {habit.target_direction === 'at_least'
@@ -519,7 +658,7 @@ function HabitCard({
               )}
 
               {delta !== null && (
-                <span className="font-mono-nums text-[11px] text-zinc-400">
+                <span className="font-mono-nums text-[11px]" style={{ color: 'var(--th-muted)' }}>
                   ({delta > 0 ? `+${delta}` : delta}
                   {habit.unit ? ` ${habit.unit}` : ''} vs prev)
                 </span>
@@ -534,7 +673,11 @@ function HabitCard({
                 <button
                   type="button"
                   onClick={() => setEditingText(true)}
-                  className="w-full rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2 text-left text-xs leading-relaxed text-zinc-700 transition hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950/70 dark:text-zinc-300"
+                  className="th-surface-alt w-full rounded-xl border px-3 py-2 text-left text-xs leading-relaxed transition hover:opacity-90"
+                  style={{
+                    borderColor: 'var(--th-border)',
+                    color: 'var(--th-text)',
+                  }}
                 >
                   {entry?.text_value}
                 </button>
@@ -548,14 +691,14 @@ function HabitCard({
                       if (e.key === 'Enter') void saveText()
                     }}
                     placeholder="Write a quick note..."
-                    className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
+                    className="th-input flex-1 px-3 py-2 text-xs"
                   />
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       disabled={saving}
                       onClick={() => void saveText()}
-                      className="rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-zinc-800 disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-950"
+                      className="th-btn-primary px-3.5 py-2 text-xs font-medium disabled:opacity-40"
                     >
                       {saving ? '...' : 'Save'}
                     </button>
@@ -566,7 +709,8 @@ function HabitCard({
                           setTextDraft(entry?.text_value ?? '')
                           setEditingText(false)
                         }}
-                        className="rounded-xl px-2.5 py-2 text-xs text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        className="rounded-xl px-2.5 py-2 text-xs"
+                        style={{ color: 'var(--th-muted)' }}
                       >
                         Cancel
                       </button>

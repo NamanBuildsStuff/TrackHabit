@@ -4,7 +4,6 @@ import {
   BarChart3,
   Bell,
   CalendarCheck2,
-  Check,
   Cloud,
   CloudOff,
   ListTodo,
@@ -13,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { AuthGate } from './components/AuthGate'
+import { BrandLogo } from './components/BrandLogo'
 import { GraphsView } from './components/GraphsView'
 import { HabitFormModal } from './components/HabitFormModal'
 import { HabitsManageView } from './components/HabitsManageView'
@@ -30,6 +30,7 @@ import {
   deleteCloudEntry,
   deleteCloudHabit,
   fetchCloudData,
+  getDefaultPrefs,
   hasLocalDataToMigrate,
   loadLocalData,
   migrateLocalDataToCloud,
@@ -41,6 +42,7 @@ import {
   upsertCloudEntry,
 } from './lib/storage'
 import { supabase } from './lib/supabase'
+import { applyThemeToDocument } from './lib/themes'
 import type {
   ActiveTab,
   Habit,
@@ -51,6 +53,14 @@ import type {
 } from './types/habit'
 
 const LOCAL_MODE_KEY = 'trackhabit.useLocalMode.v1'
+
+function deriveFallbackName(email?: string | null): string {
+  if (!email) return 'Friend'
+  const prefix = email.split('@')[0]?.replace(/[0-9._-]+/g, ' ').trim()
+  if (!prefix) return 'Friend'
+  const first = prefix.split(' ')[0]
+  return first.charAt(0).toUpperCase() + first.slice(1)
+}
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -69,14 +79,11 @@ export function App() {
   useEffect(() => {
     window.scrollTo({ top: 0 })
   }, [tab])
+
   const [selectedDate, setSelectedDate] = useState<string>(getTodayKey)
   const [habits, setHabits] = useState<Habit[]>([])
   const [entries, setEntries] = useState<HabitEntry[]>([])
-  const [prefs, setPrefs] = useState<UserPreferences>({
-    notifications_enabled: false,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    theme: 'system',
-  })
+  const [prefs, setPrefs] = useState<UserPreferences>(getDefaultPrefs)
   const [loadingData, setLoadingData] = useState(true)
   const [syncError, setSyncError] = useState<string | null>(null)
   const [localMigrationAvailable, setLocalMigrationAvailable] = useState(false)
@@ -118,21 +125,18 @@ export function App() {
     }
   }, [])
 
-  // Apply theme class to document root
+  // Apply custom theme & CSS tokens to document root
   useEffect(() => {
-    const root = document.documentElement
     const media = window.matchMedia('(prefers-color-scheme: dark)')
 
-    const applyTheme = () => {
-      const dark =
-        prefs.theme === 'dark' || (prefs.theme === 'system' && media.matches)
-      root.classList.toggle('dark', dark)
+    const syncTheme = () => {
+      applyThemeToDocument(prefs.ui_config, media.matches)
     }
 
-    applyTheme()
-    media.addEventListener('change', applyTheme)
-    return () => media.removeEventListener('change', applyTheme)
-  }, [prefs.theme])
+    syncTheme()
+    media.addEventListener('change', syncTheme)
+    return () => media.removeEventListener('change', syncTheme)
+  }, [prefs.ui_config])
 
   // Load data when auth state or mode changes
   const refreshData = useCallback(async () => {
@@ -218,6 +222,7 @@ export function App() {
                 ...h,
                 ...input,
                 description: input.description ?? null,
+                emoji: input.emoji?.trim() || null,
                 unit: input.entry_type === 'number' ? input.unit ?? null : null,
                 target_value:
                   input.entry_type === 'number' ? input.target_value ?? null : null,
@@ -248,6 +253,7 @@ export function App() {
         id: nextId,
         name: input.name,
         description: input.description ?? null,
+        emoji: input.emoji?.trim() || null,
         entry_type: input.entry_type,
         unit: input.entry_type === 'number' ? input.unit ?? null : null,
         target_value: input.entry_type === 'number' ? input.target_value ?? null : null,
@@ -356,7 +362,11 @@ export function App() {
   }
 
   async function handleUpdatePrefs(patch: Partial<UserPreferences>) {
-    const next = { ...prefs, ...patch }
+    const next: UserPreferences = {
+      ...prefs,
+      ...patch,
+      ui_config: patch.ui_config ?? prefs.ui_config,
+    }
     setPrefs(next)
     if (isCloud) {
       try {
@@ -379,7 +389,10 @@ export function App() {
   if (!authReady) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
-        <div className="h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100" />
+        <div
+          className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
+          style={{ borderColor: 'var(--th-accent)', borderTopColor: 'transparent' }}
+        />
       </div>
     )
   }
@@ -395,22 +408,38 @@ export function App() {
     { id: 'settings', label: 'Settings', icon: Settings },
   ]
 
+  const effectiveDisplayName =
+    prefs.display_name.trim() || deriveFallbackName(session?.user?.email)
+
   return (
     <div className="min-h-dvh pb-24 sm:pb-12">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-[#fafafa]/85 backdrop-blur-md dark:border-zinc-800/80 dark:bg-[#0b0b0d]/85">
+      <header
+        className="sticky top-0 z-30 border-b backdrop-blur-md"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--th-bg) 86%, transparent)',
+          borderColor: 'var(--th-border)',
+        }}
+      >
         <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950">
-              <Check className="h-4 w-4 stroke-[2.75]" />
-            </div>
-            <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
-              TrackHabit
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setTab('today')}
+            className="focus:outline-none"
+            aria-label="Go to Today"
+          >
+            <BrandLogo />
+          </button>
 
           {/* Desktop Navigation */}
-          <nav className="hidden items-center gap-1 rounded-xl border border-zinc-200/80 bg-white p-1 sm:flex dark:border-zinc-800 dark:bg-zinc-900">
+          <nav
+            className="hidden items-center gap-1 border p-1 sm:flex"
+            style={{
+              backgroundColor: 'var(--th-surface)',
+              borderColor: 'var(--th-border)',
+              borderRadius: 'var(--th-radius-control)',
+            }}
+          >
             {navItems.map((item) => {
               const Icon = item.icon
               const active = tab === item.id
@@ -419,11 +448,12 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                  style={
                     active
-                      ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                      : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-                  }`}
+                      ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                      : { color: 'var(--th-muted)' }
+                  }
                 >
                   <Icon className="h-3.5 w-3.5" />
                   {item.label}
@@ -438,11 +468,18 @@ export function App() {
               type="button"
               onClick={() => (isCloud ? setTab('settings') : setShowAuthModal(true))}
               title={isCloud ? 'Synced to Supabase Cloud' : 'Local mode — click to sign in'}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-medium transition ${
-                isCloud
-                  ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
-                  : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300'
+              className={`th-control inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                isCloud ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300' : ''
               }`}
+              style={
+                !isCloud
+                  ? {
+                      backgroundColor: 'var(--th-surface)',
+                      borderColor: 'var(--th-border)',
+                      color: 'var(--th-muted)',
+                    }
+                  : undefined
+              }
             >
               {isCloud ? <Cloud className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}
               <span className="hidden xs:inline">{isCloud ? 'Synced' : 'Local'}</span>
@@ -455,7 +492,7 @@ export function App() {
                 setHabitModalOpen(true)
               }}
               aria-label="Add habit"
-              className="inline-flex items-center gap-1 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-zinc-200"
+              className="th-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium"
             >
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Add</span>
@@ -472,15 +509,20 @@ export function App() {
             {activeAlerts.map((alert) => (
               <div
                 key={alert.id}
-                className="flex items-center justify-between gap-3 rounded-2xl border border-zinc-900 bg-zinc-900 px-4 py-3 text-white shadow-sm dark:border-zinc-700 dark:bg-zinc-800"
+                className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 shadow-sm"
+                style={{
+                  backgroundColor: 'var(--th-accent)',
+                  color: 'var(--th-accent-fg)',
+                }}
               >
                 <div className="flex items-center gap-2.5">
                   <Bell className="h-4 w-4 shrink-0 text-emerald-400" />
                   <div>
                     <p className="text-xs font-semibold">
-                      {alert.habitName} · <span className="font-mono-nums font-normal opacity-80">{alert.time}</span>
+                      {alert.habitName} ·{' '}
+                      <span className="font-mono-nums font-normal opacity-80">{alert.time}</span>
                     </p>
-                    <p className="text-[11px] text-zinc-300">{alert.message}</p>
+                    <p className="text-[11px] opacity-85">{alert.message}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -491,7 +533,11 @@ export function App() {
                       setSelectedDate(getTodayKey())
                       setActiveAlerts((prev) => prev.filter((a) => a.id !== alert.id))
                     }}
-                    className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900"
+                    className="rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                    style={{
+                      backgroundColor: 'var(--th-accent-fg)',
+                      color: 'var(--th-accent)',
+                    }}
                   >
                     Log
                   </button>
@@ -500,7 +546,7 @@ export function App() {
                     onClick={() =>
                       setActiveAlerts((prev) => prev.filter((a) => a.id !== alert.id))
                     }
-                    className="rounded-lg p-1 text-zinc-400 hover:text-white"
+                    className="rounded-lg p-1 opacity-70 hover:opacity-100"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -515,9 +561,9 @@ export function App() {
           !dismissedReminderNudge &&
           tab === 'today' &&
           habits.some((h) => !h.is_archived && h.reminder_times.length > 0) && (
-            <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/80">
-              <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
-                <Bell className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+            <div className="th-card mb-4 flex items-center justify-between gap-3 px-4 py-2.5">
+              <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--th-muted)' }}>
+                <Bell className="h-3.5 w-3.5 shrink-0" />
                 <span>You have scheduled habit reminders. Turn on notifications?</span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -527,7 +573,7 @@ export function App() {
                     await requestNotificationPermission()
                     await handleUpdatePrefs({ notifications_enabled: true })
                   }}
-                  className="rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+                  className="th-btn-primary px-2.5 py-1 text-[11px] font-medium"
                 >
                   Enable
                 </button>
@@ -535,7 +581,8 @@ export function App() {
                   type="button"
                   onClick={() => setDismissedReminderNudge(true)}
                   aria-label="Dismiss"
-                  className="rounded-lg p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                  className="rounded-lg p-1 opacity-60 hover:opacity-100"
+                  style={{ color: 'var(--th-muted)' }}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -544,7 +591,7 @@ export function App() {
           )}
 
         {syncError && (
-          <div className="mb-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
+          <div className="mb-4 flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-300">
             <span>{syncError}</span>
             <button type="button" onClick={() => setSyncError(null)}>
               <X className="h-3.5 w-3.5" />
@@ -553,8 +600,11 @@ export function App() {
         )}
 
         {loadingData ? (
-          <div className="flex flex-col items-center justify-center py-20 text-xs text-zinc-400">
-            <div className="mb-3 h-5 w-5 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900 dark:border-zinc-700 dark:border-t-zinc-100" />
+          <div className="flex flex-col items-center justify-center py-20 text-xs" style={{ color: 'var(--th-muted)' }}>
+            <div
+              className="mb-3 h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: 'var(--th-accent)', borderTopColor: 'transparent' }}
+            />
             Loading your habits...
           </div>
         ) : (
@@ -564,6 +614,8 @@ export function App() {
                 habits={habits}
                 entries={entries}
                 selectedDate={selectedDate}
+                displayName={effectiveDisplayName}
+                emojiStyle={prefs.ui_config.emojiStyle}
                 onSelectDate={setSelectedDate}
                 onSaveEntry={handleSaveEntry}
                 onClearEntry={handleClearEntry}
@@ -575,15 +627,23 @@ export function App() {
                   setEditingHabit(habit)
                   setHabitModalOpen(true)
                 }}
+                onOpenProfile={() => setTab('settings')}
               />
             )}
 
-            {tab === 'graphs' && <GraphsView habits={habits} entries={entries} />}
+            {tab === 'graphs' && (
+              <GraphsView
+                habits={habits}
+                entries={entries}
+                emojiStyle={prefs.ui_config.emojiStyle}
+              />
+            )}
 
             {tab === 'habits' && (
               <HabitsManageView
                 habits={habits}
                 entries={entries}
+                emojiStyle={prefs.ui_config.emojiStyle}
                 onAdd={() => {
                   setEditingHabit(null)
                   setHabitModalOpen(true)
@@ -618,7 +678,13 @@ export function App() {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200/80 bg-white/95 px-2 pt-2 backdrop-blur-md sm:hidden dark:border-zinc-800/80 dark:bg-zinc-950/95">
+      <nav
+        className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t px-2 pt-2 backdrop-blur-md sm:hidden"
+        style={{
+          backgroundColor: 'color-mix(in srgb, var(--th-surface) 92%, transparent)',
+          borderColor: 'var(--th-border)',
+        }}
+      >
         <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
           {navItems.map((item) => {
             const Icon = item.icon
@@ -628,11 +694,8 @@ export function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
-                className={`flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition ${
-                  active
-                    ? 'text-zinc-900 dark:text-zinc-50'
-                    : 'text-zinc-400 hover:text-zinc-700 dark:text-zinc-500'
-                }`}
+                className="flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-medium transition"
+                style={{ color: active ? 'var(--th-text)' : 'var(--th-muted)' }}
               >
                 <Icon className={`h-5 w-5 ${active ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
                 <span>{item.label}</span>
@@ -646,6 +709,12 @@ export function App() {
       {habitModalOpen && (
         <HabitFormModal
           initialHabit={editingHabit}
+          emojiStyle={prefs.ui_config.emojiStyle}
+          onChangeEmojiStyle={(emojiStyle) =>
+            void handleUpdatePrefs({
+              ui_config: { ...prefs.ui_config, emojiStyle },
+            })
+          }
           onSave={handleSaveHabit}
           onClose={() => {
             setHabitModalOpen(false)

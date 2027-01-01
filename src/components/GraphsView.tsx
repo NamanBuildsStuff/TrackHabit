@@ -20,16 +20,17 @@ import {
   isEntryLogged,
   isHabitScheduledForDate,
 } from '../lib/dates'
-import type { Habit, HabitEntry } from '../types/habit'
+import type { EmojiStyle, Habit, HabitEntry } from '../types/habit'
 
 interface GraphsViewProps {
   habits: Habit[]
   entries: HabitEntry[]
+  emojiStyle: EmojiStyle
 }
 
 type RangeKey = '7d' | '30d' | '90d' | 'all'
 
-export function GraphsView({ habits, entries }: GraphsViewProps) {
+export function GraphsView({ habits, entries, emojiStyle }: GraphsViewProps) {
   const activeHabits = useMemo(() => habits.filter((h) => !h.is_archived), [habits])
   const [range, setRange] = useState<RangeKey>('30d')
   const [selectedHabitId, setSelectedHabitId] = useState<number | null>(() => {
@@ -190,25 +191,29 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
       {/* Header + Range Selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+          <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
             Graphs & Insights
           </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
             Clean trends generated directly from your structured habit logs
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1 text-xs font-medium dark:border-zinc-800 dark:bg-zinc-900">
+        <div
+          className="th-card inline-flex p-1 text-xs font-medium"
+          style={{ borderRadius: 'var(--th-radius-control)' }}
+        >
           {(['7d', '30d', '90d', 'all'] as const).map((key) => (
             <button
               key={key}
               type="button"
               onClick={() => setRange(key)}
-              className={`rounded-lg px-2.5 py-1 uppercase transition ${
+              className="rounded-lg px-2.5 py-1 uppercase transition"
+              style={
                 range === key
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950'
-                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
-              }`}
+                  ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                  : { color: 'var(--th-muted)' }
+              }
             >
               {key}
             </button>
@@ -229,7 +234,7 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
       </div>
 
       {/* Per-Habit Graph Card */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
+      <section className="th-card p-4 sm:p-5">
         {/* Habit selector pills */}
         <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {activeHabits.map((h) => {
@@ -239,16 +244,35 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
                 key={h.id}
                 type="button"
                 onClick={() => setSelectedHabitId(h.id)}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
+                style={
                   active
-                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950'
-                    : 'border-zinc-200 bg-zinc-50/70 text-zinc-700 hover:border-zinc-300 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300'
-                }`}
+                    ? {
+                        backgroundColor: 'var(--th-accent)',
+                        borderColor: 'var(--th-accent)',
+                        color: 'var(--th-accent-fg)',
+                      }
+                    : {
+                        backgroundColor: 'var(--th-surface-alt)',
+                        borderColor: 'var(--th-border)',
+                        color: 'var(--th-text)',
+                      }
+                }
               >
-                <span
-                  className="h-2 w-2 rounded-full ring-1 ring-white/40 dark:ring-black/30"
-                  style={{ backgroundColor: h.color }}
-                />
+                {h.emoji ? (
+                  <span
+                    className={`text-xs leading-none ${
+                      emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''
+                    }`}
+                  >
+                    {h.emoji}
+                  </span>
+                ) : (
+                  <span
+                    className="h-2 w-2 rounded-full ring-1 ring-white/40 dark:ring-black/30"
+                    style={{ backgroundColor: h.color }}
+                  />
+                )}
                 {h.name}
               </button>
             )
@@ -259,10 +283,10 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
           <div>
             <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <div>
-                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                <h3 className="text-base font-semibold" style={{ color: 'var(--th-text)' }}>
                   {selectedHabit.name}
                 </h3>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
                   {selectedHabit.entry_type === 'number'
                     ? `Numeric trend${selectedHabit.unit ? ` (${selectedHabit.unit})` : ''}`
                     : selectedHabit.entry_type === 'checkbox'
@@ -270,7 +294,7 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
                       : 'Text log frequency & entries'}
                 </p>
               </div>
-              <div className="font-mono-nums flex items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+              <div className="font-mono-nums flex items-center gap-3 text-xs" style={{ color: 'var(--th-muted)' }}>
                 <span>Current: {selectedStreak.current}d</span>
                 <span>Best: {selectedStreak.best}d</span>
               </div>
@@ -458,17 +482,17 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
       </section>
 
       {/* Overall 12-week Activity Heatmap */}
-      <section className="rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
+      <section className="th-card p-4 sm:p-5">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 text-zinc-500" />
-            <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <Calendar className="h-4 w-4" style={{ color: 'var(--th-muted)' }} />
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
               12-Week Activity Heatmap
             </h3>
           </div>
-          <div className="flex items-center gap-1 text-[10px] text-zinc-400">
+          <div className="flex items-center gap-1 text-[10px]" style={{ color: 'var(--th-muted)' }}>
             <span>Less</span>
-            <span className="h-2.5 w-2.5 rounded-xs bg-zinc-100 dark:bg-zinc-800" />
+            <span className="th-surface-alt h-2.5 w-2.5 rounded-xs" />
             <span className="h-2.5 w-2.5 rounded-xs bg-emerald-200 dark:bg-emerald-900/80" />
             <span className="h-2.5 w-2.5 rounded-xs bg-emerald-400 dark:bg-emerald-700" />
             <span className="h-2.5 w-2.5 rounded-xs bg-emerald-600 dark:bg-emerald-500" />
@@ -480,7 +504,7 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
           {heatmapDays.map((cell) => {
             const tone =
               cell.ratio === 0
-                ? 'bg-zinc-100 dark:bg-zinc-800/90'
+                ? 'th-surface-alt'
                 : cell.ratio < 0.45
                   ? 'bg-emerald-200 dark:bg-emerald-900/70'
                   : cell.ratio < 0.85
@@ -510,9 +534,14 @@ function StatCard({
   icon?: React.ReactNode
 }) {
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-3.5 dark:border-zinc-800/90 dark:bg-zinc-900/70">
-      <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">{label}</div>
-      <div className="font-mono-nums mt-1 flex items-center gap-1.5 text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">
+    <div className="th-card p-3.5">
+      <div className="text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+        {label}
+      </div>
+      <div
+        className="font-mono-nums mt-1 flex items-center gap-1.5 text-xl font-semibold tracking-tight"
+        style={{ color: 'var(--th-text)' }}
+      >
         {value}
         {icon}
       </div>
@@ -530,9 +559,17 @@ function MiniMetric({
   icon?: React.ReactNode
 }) {
   return (
-    <div className="rounded-xl border border-zinc-100 bg-zinc-50/80 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/60">
-      <div className="text-[10px] font-medium text-zinc-400 uppercase">{label}</div>
-      <div className="font-mono-nums mt-0.5 flex items-center gap-1 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+    <div
+      className="th-surface-alt rounded-xl border px-3 py-2"
+      style={{ borderColor: 'var(--th-border)' }}
+    >
+      <div className="text-[10px] font-medium uppercase" style={{ color: 'var(--th-muted)' }}>
+        {label}
+      </div>
+      <div
+        className="font-mono-nums mt-0.5 flex items-center gap-1 text-xs font-semibold"
+        style={{ color: 'var(--th-text)' }}
+      >
         {icon}
         {value}
       </div>

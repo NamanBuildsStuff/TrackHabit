@@ -180,3 +180,29 @@ export function getWeekStrip(anchorDate: string): string[] {
   }
   return dates
 }
+
+/**
+ * Returns the Monday–Sunday calendar week containing `anchorDate`.
+ */
+export function getCalendarWeek(anchorDate: string): string[] {
+  const d = parseDateKey(anchorDate)
+  const day = d.getDay() // 0=Sun..6=Sat
+  const offsetToMonday = day === 0 ? -6 : 1 - day
+  const monday = addDays(anchorDate, offsetToMonday)
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+}
+
+export function formatMonthYear(dateKey: string): string {
+  return parseDateKey(dateKey).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+export function getTimeGreeting(): string {
+  const hour = new Date().getHours()
+  if (hour >= 5 && hour < 12) return 'Good morning,'
+  if (hour >= 12 && hour < 17) return 'Good afternoon,'
+  if (hour >= 17 && hour < 22) return 'Good evening,'
+  return 'Welcome back,'
+}

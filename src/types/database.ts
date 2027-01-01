@@ -61,6 +61,7 @@ export type Database = {
           color: string
           created_at: string
           description: string | null
+          emoji: string | null
           entry_type: string
           id: number
           is_archived: boolean
@@ -78,6 +79,7 @@ export type Database = {
           color?: string
           created_at?: string
           description?: string | null
+          emoji?: string | null
           entry_type: string
           id?: never
           is_archived?: boolean
@@ -95,6 +97,7 @@ export type Database = {
           color?: string
           created_at?: string
           description?: string | null
+          emoji?: string | null
           entry_type?: string
           id?: never
           is_archived?: boolean
@@ -112,26 +115,32 @@ export type Database = {
       }
       user_preferences: {
         Row: {
+          display_name: string | null
           notifications_enabled: boolean
           push_subscription: Json | null
           theme: string
           timezone: string
+          ui_config: Json
           updated_at: string
           user_id: string
         }
         Insert: {
+          display_name?: string | null
           notifications_enabled?: boolean
           push_subscription?: Json | null
           theme?: string
           timezone?: string
+          ui_config?: Json
           updated_at?: string
           user_id?: string
         }
         Update: {
+          display_name?: string | null
           notifications_enabled?: boolean
           push_subscription?: Json | null
           theme?: string
           timezone?: string
+          ui_config?: Json
           updated_at?: string
           user_id?: string
         }
