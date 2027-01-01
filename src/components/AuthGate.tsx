@@ -1,13 +1,88 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, Cloud, KeyRound, Lock, Mail, Sparkles } from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
 import { LegalModal } from './LegalModal'
-import { supabase } from '../lib/supabase'
+import { GOOGLE_CLIENT_ID, supabase } from '../lib/supabase'
 
 interface AuthGateProps {
   onContinueLocal: () => void
   onClose?: () => void
   isModal?: boolean
+}
+
+interface GoogleCredentialResponse {
+  credential: string
+}
+
+interface GoogleAccountsId {
+  initialize: (config: {
+    client_id: string
+    nonce?: string
+    use_fedcm_for_prompt?: boolean
+    callback: (response: GoogleCredentialResponse) => void
+  }) => void
+  renderButton: (
+    parent: HTMLElement,
+    options: {
+      type?: 'standard' | 'icon'
+      theme?: 'outline' | 'filled_blue' | 'filled_black'
+      size?: 'large' | 'medium' | 'small'
+      text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin'
+      shape?: 'rectangular' | 'pill' | 'circle' | 'square'
+      width?: number
+    }
+  ) => void
+}
+
+declare global {
+  interface Window {
+    google?: {
+      accounts?: {
+        id?: GoogleAccountsId
+      }
+    }
+  }
+}
+
+let gsiScriptPromise: Promise<void> | null = null
+
+function loadGoogleIdentityScript(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.reject(new Error('No window'))
+  if (window.google?.accounts?.id) return Promise.resolve()
+  if (gsiScriptPromise) return gsiScriptPromise
+
+  gsiScriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://accounts.google.com/gsi/client"]'
+    )
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true })
+      existing.addEventListener('error', () => reject(new Error('Failed to load Google script')), {
+        once: true,
+      })
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.defer = true
+    script.onload = () => resolve()
+    script.onerror = () => reject(new Error('Failed to load Google script'))
+    document.head.appendChild(script)
+  })
+
+  return gsiScriptPromise
+}
+
+async function generateNoncePair(): Promise<[string, string]> {
+  const bytes = crypto.getRandomValues(new Uint8Array(32))
+  const rawNonce = btoa(String.fromCharCode(...bytes))
+  const encoded = new TextEncoder().encode(rawNonce)
+  const hashBuffer = await crypto.subtle.digest('SHA-256', encoded)
+  const hashedNonce = Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
+  return [rawNonce, hashedNonce]
 }
 
 function GoogleMark() {
@@ -39,13 +114,82 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
+  const [gsiReady, setGsiReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null)
 
+  const googleBtnRef = useRef<HTMLDivElement | null>(null)
   const redirectUrl = window.location.origin + window.location.pathname
 
-  async function handleGoogleSignIn() {
+  // Initialize official Google Identity Services button (signs in via ID token -> shows your site domain, not supabase.co)
+  useEffect(() => {
+    if (mode === 'reset' || !GOOGLE_CLIENT_ID) return
+    let cancelled = false
+
+    async function setupGsi() {
+      try {
+        await loadGoogleIdentityScript()
+        if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return
+
+        const [rawNonce, hashedNonce] = await generateNoncePair()
+        if (cancelled || !googleBtnRef.current) return
+
+        const isDark = document.documentElement.classList.contains('dark')
+        const measured = googleBtnRef.current.parentElement?.clientWidth || 320
+        const width = Math.max(220, Math.min(336, Math.floor(measured)))
+
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          nonce: hashedNonce,
+          use_fedcm_for_prompt: true,
+          callback: async (response) => {
+            setError(null)
+            setNotice(null)
+            setGoogleLoading(true)
+            try {
+              const { error: idTokenError } = await supabase.auth.signInWithIdToken({
+                provider: 'google',
+                token: response.credential,
+                nonce: rawNonce,
+              })
+              if (idTokenError) throw idTokenError
+              onClose?.()
+            } catch (err) {
+              setError(
+                err instanceof Error
+                  ? err.message
+                  : 'Google sign-in failed. Please try again.'
+              )
+            } finally {
+              setGoogleLoading(false)
+            }
+          },
+        })
+
+        googleBtnRef.current.innerHTML = ''
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          type: 'standard',
+          theme: isDark ? 'filled_black' : 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'rectangular',
+          width,
+        })
+        setGsiReady(true)
+      } catch {
+        // Fallback button stays visible if Google script is blocked by browser/ad-blocker
+        setGsiReady(false)
+      }
+    }
+
+    void setupGsi()
+    return () => {
+      cancelled = true
+    }
+  }, [mode, onClose])
+
+  async function handleGoogleFallbackRedirect() {
     setError(null)
     setNotice(null)
     setGoogleLoading(true)
@@ -145,16 +289,31 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
 
       {mode !== 'reset' && (
         <>
-          {/* Google OAuth Button */}
-          <button
-            type="button"
-            disabled={googleLoading || loading}
-            onClick={() => void handleGoogleSignIn()}
-            className="th-btn-secondary flex w-full items-center justify-center gap-2.5 py-2.5 text-sm font-medium disabled:opacity-60"
-          >
-            <GoogleMark />
-            {googleLoading ? 'Redirecting to Google...' : 'Continue with Google'}
-          </button>
+          {/* Official Google Identity Services popup button (uses your domain instead of supabase.co) */}
+          <div className="w-full">
+            <div
+              ref={googleBtnRef}
+              className={`flex min-h-[42px] w-full items-center justify-center overflow-hidden rounded-xl ${
+                gsiReady ? '' : 'hidden'
+              }`}
+            />
+            {!gsiReady && (
+              <button
+                type="button"
+                disabled={googleLoading || loading}
+                onClick={() => void handleGoogleFallbackRedirect()}
+                className="th-btn-secondary flex w-full items-center justify-center gap-2.5 py-2.5 text-sm font-medium disabled:opacity-60"
+              >
+                <GoogleMark />
+                {googleLoading ? 'Signing in with Google...' : 'Continue with Google'}
+              </button>
+            )}
+            {googleLoading && gsiReady && (
+              <p className="mt-2 text-center text-xs" style={{ color: 'var(--th-muted)' }}>
+                Completing Google sign-in...
+              </p>
+            )}
+          </div>
 
           <div className="my-4 flex items-center gap-3">
             <span className="h-px flex-1" style={{ backgroundColor: 'var(--th-border)' }} />
