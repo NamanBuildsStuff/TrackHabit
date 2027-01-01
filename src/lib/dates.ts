@@ -199,6 +199,51 @@ export function formatMonthYear(dateKey: string): string {
   })
 }
 
+export function formatYearMonth(year: number, monthIndex: number): string {
+  return new Date(year, monthIndex, 1).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  })
+}
+
+export function shiftMonth(year: number, monthIndex: number, delta: number): {
+  year: number
+  monthIndex: number
+} {
+  const d = new Date(year, monthIndex + delta, 1)
+  return { year: d.getFullYear(), monthIndex: d.getMonth() }
+}
+
+export interface CalendarCell {
+  dateKey: string
+  inCurrentMonth: boolean
+}
+
+/**
+ * Returns a Monday–Sunday aligned month calendar grid (35 or 42 cells).
+ */
+export function getMonthCalendarGrid(year: number, monthIndex: number): CalendarCell[] {
+  const firstOfMonth = new Date(year, monthIndex, 1)
+  const lastOfMonth = new Date(year, monthIndex + 1, 0)
+
+  const firstDay = firstOfMonth.getDay() // 0=Sun..6=Sat
+  const leadingDays = firstDay === 0 ? 6 : firstDay - 1
+
+  const startDate = new Date(year, monthIndex, 1 - leadingDays)
+  const totalDaysInMonth = lastOfMonth.getDate()
+  const totalCells = leadingDays + totalDaysInMonth <= 35 ? 35 : 42
+
+  const cells: CalendarCell[] = []
+  for (let i = 0; i < totalCells; i++) {
+    const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i)
+    cells.push({
+      dateKey: toDateKey(d),
+      inCurrentMonth: d.getMonth() === monthIndex && d.getFullYear() === year,
+    })
+  }
+  return cells
+}
+
 export function getTimeGreeting(): string {
   const hour = new Date().getHours()
   if (hour >= 5 && hour < 12) return 'Good morning,'

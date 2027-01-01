@@ -223,6 +223,7 @@
   animation: thShimmer 1.4s ease-in-out infinite;
 }
 
+@layer components {
 .th-card {
   background-color: color-mix(in srgb, var(--th-surface) 84%, transparent);
   backdrop-filter: blur(14px);
@@ -334,6 +335,51 @@
 
 .th-press:active:not(:disabled) {
   transform: scale(0.96);
+}
+}
+
+/* Floating iOS-style frosted pill bottom island */
+.th-floating-island {
+  background-color: color-mix(in srgb, var(--th-surface) 84%, transparent);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid color-mix(in srgb, var(--th-border-strong) 75%, transparent);
+  box-shadow:
+    0 12px 34px -10px rgba(0, 0, 0, 0.16),
+    0 2px 8px -2px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 color-mix(in srgb, #ffffff 35%, transparent);
+}
+
+.dark .th-floating-island {
+  background-color: color-mix(in srgb, var(--th-surface) 86%, transparent);
+  box-shadow:
+    0 14px 36px -8px rgba(0, 0, 0, 0.65),
+    0 2px 10px -2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.th-island-active-pill {
+  background-color: color-mix(in srgb, var(--th-text) 8%, transparent);
+  transition: transform 320ms var(--th-ease-spring);
+}
+
+.dark .th-island-active-pill {
+  background-color: color-mix(in srgb, var(--th-text) 12%, transparent);
+}
+
+@keyframes thCalendarReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.th-calendar-reveal {
+  animation: thCalendarReveal 280ms var(--th-ease-spring) both;
 }
 
 .emoji-grayscale {
