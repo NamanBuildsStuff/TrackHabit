@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, Cloud, KeyRound, Lock, Mail, Sparkles } from 'lucide-react'
+import { ArrowLeft, Cloud, KeyRound, Lock, Mail } from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
 import { LegalModal } from './LegalModal'
 import { GOOGLE_CLIENT_ID, supabase } from '../lib/supabase'
@@ -29,6 +29,7 @@ interface GoogleAccountsId {
       size?: 'large' | 'medium' | 'small'
       text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin'
       shape?: 'rectangular' | 'pill' | 'circle' | 'square'
+      logo_alignment?: 'left' | 'center'
       width?: number
     }
   ) => void
@@ -109,7 +110,7 @@ function GoogleMark() {
 }
 
 export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGateProps) {
-  const [mode, setMode] = useState<'signin' | 'signup' | 'magic' | 'reset'>('signin')
+  const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -122,7 +123,8 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
   const googleBtnRef = useRef<HTMLDivElement | null>(null)
   const redirectUrl = window.location.origin + window.location.pathname
 
-  // Initialize official Google Identity Services button (signs in via ID token -> shows your site domain, not supabase.co)
+  // Initialize official Google Identity Services button in clean white outline style
+  // (signs in via ID token so Google shows your site domain instead of supabase.co)
   useEffect(() => {
     if (mode === 'reset' || !GOOGLE_CLIENT_ID) return
     let cancelled = false
@@ -135,7 +137,6 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
         const [rawNonce, hashedNonce] = await generateNoncePair()
         if (cancelled || !googleBtnRef.current) return
 
-        const isDark = document.documentElement.classList.contains('dark')
         const measured = googleBtnRef.current.parentElement?.clientWidth || 320
         const width = Math.max(220, Math.min(336, Math.floor(measured)))
 
@@ -170,15 +171,15 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
         googleBtnRef.current.innerHTML = ''
         window.google.accounts.id.renderButton(googleBtnRef.current, {
           type: 'standard',
-          theme: isDark ? 'filled_black' : 'outline',
+          theme: 'outline',
           size: 'large',
           text: 'continue_with',
-          shape: 'rectangular',
+          shape: 'pill',
+          logo_alignment: 'center',
           width,
         })
         setGsiReady(true)
       } catch {
-        // Fallback button stays visible if Google script is blocked by browser/ad-blocker
         setGsiReady(false)
       }
     }
@@ -228,15 +229,6 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
         })
         if (resetError) throw resetError
         setNotice('Password reset link sent! Open the link in your email to choose a new password.')
-      } else if (mode === 'magic') {
-        const { error: otpError } = await supabase.auth.signInWithOtp({
-          email: cleanEmail,
-          options: {
-            emailRedirectTo: redirectUrl,
-          },
-        })
-        if (otpError) throw otpError
-        setNotice('Magic link sent! Open the link in your email to sign in.')
       } else if (mode === 'signup') {
         const { data, error: signUpError } = await supabase.auth.signUp({
           email: cleanEmail,
@@ -289,11 +281,11 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
 
       {mode !== 'reset' && (
         <>
-          {/* Official Google Identity Services popup button (uses your domain instead of supabase.co) */}
-          <div className="w-full">
+          {/* Clean white Google Sign-In pill button */}
+          <div className="w-full" style={{ colorScheme: 'light' }}>
             <div
               ref={googleBtnRef}
-              className={`flex min-h-[42px] w-full items-center justify-center overflow-hidden rounded-xl ${
+              className={`flex min-h-[42px] w-full items-center justify-center rounded-full bg-white ${
                 gsiReady ? '' : 'hidden'
               }`}
             />
@@ -302,7 +294,7 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
                 type="button"
                 disabled={googleLoading || loading}
                 onClick={() => void handleGoogleFallbackRedirect()}
-                className="th-btn-secondary flex w-full items-center justify-center gap-2.5 py-2.5 text-sm font-medium disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2.5 rounded-full border border-zinc-200 bg-white py-2.5 text-sm font-medium text-zinc-900 transition hover:bg-zinc-50 disabled:opacity-60"
               >
                 <GoogleMark />
                 {googleLoading ? 'Signing in with Google...' : 'Continue with Google'}
@@ -323,12 +315,11 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
             <span className="h-px flex-1" style={{ backgroundColor: 'var(--th-border)' }} />
           </div>
 
-          <div className="th-surface-alt mb-4 grid grid-cols-3 rounded-xl p-1 text-xs font-medium">
+          <div className="th-surface-alt mb-4 grid grid-cols-2 rounded-xl p-1 text-xs font-medium">
             {(
               [
                 ['signin', 'Sign in'],
-                ['signup', 'Create'],
-                ['magic', 'Magic link'],
+                ['signup', 'Sign up'],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -339,7 +330,7 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
                   setError(null)
                   setNotice(null)
                 }}
-                className="rounded-lg py-1.5 transition"
+                className="rounded-lg py-1.5 outline-none transition focus-visible:ring-2 focus-visible:ring-zinc-400"
                 style={
                   mode === key
                     ? {
@@ -460,22 +451,14 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
           disabled={loading || googleLoading}
           className="th-btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-sm font-medium disabled:opacity-60"
         >
-          {mode === 'magic' ? (
-            <Sparkles className="h-4 w-4" />
-          ) : mode === 'reset' ? (
-            <KeyRound className="h-4 w-4" />
-          ) : (
-            <Cloud className="h-4 w-4" />
-          )}
+          {mode === 'reset' ? <KeyRound className="h-4 w-4" /> : <Cloud className="h-4 w-4" />}
           {loading
             ? 'Working...'
             : mode === 'signin'
               ? 'Sign in'
               : mode === 'signup'
-                ? 'Create cloud account'
-                : mode === 'reset'
-                  ? 'Send reset link'
-                  : 'Send magic link'}
+                ? 'Sign up'
+                : 'Send reset link'}
         </button>
       </form>
 
