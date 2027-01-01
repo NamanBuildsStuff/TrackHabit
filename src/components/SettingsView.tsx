@@ -333,7 +333,7 @@ order by entry_date desc;`
           <button
             type="button"
             onClick={() => selectPreset('system')}
-            className="th-control flex flex-col items-start border p-2.5 text-left transition"
+            className="th-control th-press flex flex-col items-start border p-2.5 text-left"
             style={{
               backgroundColor: 'var(--th-surface-alt)',
               borderColor: ui.preset === 'system' ? 'var(--th-accent)' : 'var(--th-border)',
@@ -359,7 +359,7 @@ order by entry_date desc;`
                 key={preset.id}
                 type="button"
                 onClick={() => selectPreset(preset.id)}
-                className="th-control flex flex-col items-start border p-2.5 text-left transition"
+                className="th-control th-press flex flex-col items-start border p-2.5 text-left"
                 style={{
                   backgroundColor: preset.colors.bg,
                   borderColor: active ? preset.colors.accent : 'var(--th-border)',
@@ -392,7 +392,7 @@ order by entry_date desc;`
           <button
             type="button"
             onClick={() => selectPreset('custom')}
-            className="th-control flex flex-col items-start border border-dashed p-2.5 text-left transition"
+            className="th-control th-press flex flex-col items-start border border-dashed p-2.5 text-left"
             style={{
               backgroundColor: ui.preset === 'custom' ? ui.customColors.bg : 'var(--th-surface-alt)',
               borderColor: ui.preset === 'custom' ? ui.customColors.accent : 'var(--th-border-strong)',
@@ -521,7 +521,7 @@ order by entry_date desc;`
                   key={r}
                   type="button"
                   onClick={() => updateUi({ radius: r })}
-                  className="rounded-lg px-2.5 py-1 capitalize transition"
+                  className="th-press rounded-lg px-2.5 py-1 capitalize"
                   style={
                     ui.radius === r
                       ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
@@ -533,6 +533,40 @@ order by entry_date desc;`
               ))}
             </div>
           </div>
+        </div>
+
+        {/* Moving Accent Aurora Gradient toggle */}
+        <div
+          className="flex items-center justify-between gap-3 border-t pt-4"
+          style={{ borderColor: 'var(--th-border)' }}
+        >
+          <div>
+            <p className="text-xs font-semibold" style={{ color: 'var(--th-text)' }}>
+              Ambient Gradient Aura
+            </p>
+            <p className="text-[11px]" style={{ color: 'var(--th-muted)' }}>
+              Soft moving color wash in the background matching your accent
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={ui.ambientGradient}
+            onClick={() => updateUi({ ambientGradient: !ui.ambientGradient })}
+            className="th-press relative inline-flex h-6 w-11 shrink-0 items-center rounded-full"
+            style={{
+              backgroundColor: ui.ambientGradient ? 'var(--th-accent)' : 'var(--th-border-strong)',
+            }}
+          >
+            <span
+              className={`inline-block h-4.5 w-4.5 transform rounded-full transition-transform duration-200 ${
+                ui.ambientGradient ? 'translate-x-5.5' : 'translate-x-1'
+              }`}
+              style={{
+                backgroundColor: ui.ambientGradient ? 'var(--th-accent-fg)' : 'var(--th-surface)',
+              }}
+            />
+          </button>
         </div>
       </section>
 

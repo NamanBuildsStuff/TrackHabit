@@ -97,13 +97,14 @@ export function HabitsManageView({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {active.map((habit) => {
+          {active.map((habit, idx) => {
             const streak = calculateStreak(habit, entries)
             const totalLogs = entries.filter((e) => e.habit_id === habit.id).length
             return (
               <div
                 key={habit.id}
-                className="th-card flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                className="th-card th-card-interactive th-card-enter flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                style={{ '--stagger': idx } as React.CSSProperties}
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">

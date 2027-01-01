@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -115,9 +115,9 @@ export function TodayView({
           onClick={onOpenProfile}
           title="Personalize name, theme & settings"
           aria-label="Personalize profile and theme"
-          className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition hover:scale-[1.03]"
+          className="th-press mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border backdrop-blur-md"
           style={{
-            backgroundColor: 'var(--th-surface)',
+            backgroundColor: 'color-mix(in srgb, var(--th-surface) 84%, transparent)',
             borderColor: 'var(--th-border)',
             color: 'var(--th-text)',
           }}
@@ -127,7 +127,7 @@ export function TodayView({
       </section>
 
       {/* Redesigned Mon–Sun Calendar Strip Card */}
-      <section className="th-card p-4 sm:p-5">
+      <section className="th-card th-card-enter p-4 sm:p-5" style={{ '--stagger': 0 } as CSSProperties}>
         {/* Top subtle bar: Month / Day label + arrows */}
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -210,12 +210,12 @@ export function TodayView({
                 </span>
 
                 <span
-                  className={`font-mono-nums mt-2 flex h-9 w-9 items-center justify-center rounded-full text-sm font-medium transition-all ${
+                  className={`font-mono-nums mt-2 flex h-9 w-9 items-center justify-center rounded-full text-sm font-medium transition-all duration-200 ${
                     isSelected
-                      ? 'font-semibold shadow-xs'
+                      ? 'th-check-pop font-semibold shadow-xs'
                       : isToday
-                        ? 'ring-1 ring-inset'
-                        : 'group-hover:bg-black/5 dark:group-hover:bg-white/8'
+                        ? 'ring-1 ring-inset group-hover:scale-105'
+                        : 'group-hover:scale-105 group-hover:bg-black/5 dark:group-hover:bg-white/8'
                   }`}
                   style={
                     isSelected
@@ -299,8 +299,8 @@ export function TodayView({
           </button>
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {scheduledHabits.map((habit) => {
+        <div key={selectedDate} className="space-y-2.5">
+          {scheduledHabits.map((habit, idx) => {
             const entry = entryByHabit.get(habit.id)
             const streak = calculateStreak(habit, entries, selectedDate)
             const previousNumeric =
@@ -324,6 +324,7 @@ export function TodayView({
                 previousNumeric={previousNumeric}
                 selectedDate={selectedDate}
                 emojiStyle={emojiStyle}
+                staggerIndex={idx + 1}
                 onSaveEntry={onSaveEntry}
                 onClearEntry={onClearEntry}
                 onEdit={() => onEditHabit(habit)}
@@ -343,6 +344,7 @@ interface HabitCardProps {
   previousNumeric: number | null
   selectedDate: string
   emojiStyle: EmojiStyle
+  staggerIndex: number
   onSaveEntry: (input: HabitEntryInput) => Promise<void> | void
   onClearEntry: (habitId: number, entryDate: string) => Promise<void> | void
   onEdit: () => void
@@ -355,6 +357,7 @@ function HabitCard({
   previousNumeric,
   selectedDate,
   emojiStyle,
+  staggerIndex,
   onSaveEntry,
   onClearEntry,
   onEdit,
@@ -454,7 +457,10 @@ function HabitCard({
       : null
 
   return (
-    <div className="th-card group p-4 transition-colors">
+    <div
+      className="th-card th-card-interactive th-card-enter group p-4"
+      style={{ '--stagger': staggerIndex } as CSSProperties}
+    >
       <div className="flex items-start gap-3.5">
         {/* Left icon / checkbox control */}
         {habit.entry_type === 'checkbox' ? (
@@ -463,7 +469,9 @@ function HabitCard({
             disabled={saving}
             onClick={toggleCheckbox}
             aria-label={`Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`}
-            className={`relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${
+            className={`th-press relative mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+              logged ? 'th-check-pop' : ''
+            } ${
               hasEmoji
                 ? 'border'
                 : logged

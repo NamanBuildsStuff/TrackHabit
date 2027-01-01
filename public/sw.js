@@ -1,4 +1,4 @@
-const CACHE_NAME = 'trackhabit-v6';
+const CACHE_NAME = 'trackhabit-v7';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

@@ -26,6 +26,7 @@ export interface UiConfig {
   customColors: CustomThemeColors
   emojiStyle: EmojiStyle
   radius: CornerRadius
+  ambientGradient: boolean
 }
 
 export interface Habit {
@@ -96,6 +97,7 @@ export const DEFAULT_UI_CONFIG: UiConfig = {
   },
   emojiStyle: 'color',
   radius: 'soft',
+  ambientGradient: true,
 }
 
 export const HABIT_COLORS = [

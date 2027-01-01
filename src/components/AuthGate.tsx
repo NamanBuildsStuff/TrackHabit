@@ -259,7 +259,7 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
   }
 
   const card = (
-    <div className="th-card w-full max-w-sm p-6 shadow-sm">
+    <div className="th-card th-modal-panel w-full max-w-sm p-6 shadow-sm">
       <div className="mb-5 flex items-center justify-between">
         <div>
           <BrandLogo />
@@ -504,7 +504,7 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
   return (
     <>
       {isModal ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+        <div className="th-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
           {card}
         </div>
       ) : (

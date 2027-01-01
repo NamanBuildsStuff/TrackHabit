@@ -11,11 +11,13 @@ import {
   Settings,
   X,
 } from 'lucide-react'
+import { AmbientBackground } from './components/AmbientBackground'
 import { AuthGate } from './components/AuthGate'
 import { BrandLogo } from './components/BrandLogo'
 import { GraphsView } from './components/GraphsView'
 import { HabitFormModal } from './components/HabitFormModal'
 import { HabitsManageView } from './components/HabitsManageView'
+import { LoadingSkeleton } from './components/LoadingSkeleton'
 import { PasswordRecoveryModal } from './components/PasswordRecoveryModal'
 import { SettingsView } from './components/SettingsView'
 import { TodayView } from './components/TodayView'
@@ -445,7 +447,14 @@ export function App() {
   }
 
   if (!isCloud && !useLocalMode) {
-    return <AuthGate onContinueLocal={handleContinueLocal} />
+    return (
+      <div className="relative min-h-dvh">
+        <AmbientBackground enabled={prefs.ui_config.ambientGradient} />
+        <div className="relative z-10">
+          <AuthGate onContinueLocal={handleContinueLocal} />
+        </div>
+      </div>
+    )
   }
 
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof CalendarCheck2 }> = [
@@ -459,12 +468,14 @@ export function App() {
     prefs.display_name.trim() || deriveFallbackName(session)
 
   return (
-    <div className="min-h-dvh pb-24 sm:pb-12">
+    <div className="relative min-h-dvh pb-24 sm:pb-12">
+      <AmbientBackground enabled={prefs.ui_config.ambientGradient} />
+
       {/* Top Bar */}
       <header
         className="sticky top-0 z-30 border-b backdrop-blur-md"
         style={{
-          backgroundColor: 'color-mix(in srgb, var(--th-bg) 86%, transparent)',
+          backgroundColor: 'color-mix(in srgb, var(--th-bg) 72%, transparent)',
           borderColor: 'var(--th-border)',
         }}
       >
@@ -472,7 +483,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setTab('today')}
-            className="focus:outline-none"
+            className="th-press focus:outline-none"
             aria-label="Go to Today"
           >
             <BrandLogo />
@@ -482,7 +493,7 @@ export function App() {
           <nav
             className="hidden items-center gap-1 border p-1 sm:flex"
             style={{
-              backgroundColor: 'var(--th-surface)',
+              backgroundColor: 'color-mix(in srgb, var(--th-surface) 82%, transparent)',
               borderColor: 'var(--th-border)',
               borderRadius: 'var(--th-radius-control)',
             }}
@@ -495,7 +506,7 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition"
+                  className="th-press inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
                   style={
                     active
                       ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
@@ -515,13 +526,13 @@ export function App() {
               type="button"
               onClick={() => (isCloud ? setTab('settings') : setShowAuthModal(true))}
               title={isCloud ? 'Synced to Supabase Cloud' : 'Local mode — click to sign in'}
-              className={`th-control inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-[11px] font-medium transition ${
+              className={`th-control th-press inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-[11px] font-medium ${
                 isCloud ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300' : ''
               }`}
               style={
                 !isCloud
                   ? {
-                      backgroundColor: 'var(--th-surface)',
+                      backgroundColor: 'color-mix(in srgb, var(--th-surface) 85%, transparent)',
                       borderColor: 'var(--th-border)',
                       color: 'var(--th-muted)',
                     }
@@ -549,7 +560,7 @@ export function App() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-3xl px-4 pt-5 sm:px-6">
+      <main className="relative z-10 mx-auto max-w-3xl px-4 pt-5 sm:px-6">
         {/* In-app Reminder Alerts */}
         {activeAlerts.length > 0 && (
           <div className="mb-4 space-y-2">
@@ -647,15 +658,9 @@ export function App() {
         )}
 
         {loadingData ? (
-          <div className="flex flex-col items-center justify-center py-20 text-xs" style={{ color: 'var(--th-muted)' }}>
-            <div
-              className="mb-3 h-5 w-5 animate-spin rounded-full border-2 border-t-transparent"
-              style={{ borderColor: 'var(--th-accent)', borderTopColor: 'transparent' }}
-            />
-            Loading your habits...
-          </div>
+          <LoadingSkeleton />
         ) : (
-          <>
+          <div key={tab} className="th-page-enter">
             {tab === 'today' && (
               <TodayView
                 habits={habits}
@@ -726,7 +731,7 @@ export function App() {
                 }
               />
             )}
-          </>
+          </div>
         )}
       </main>
 

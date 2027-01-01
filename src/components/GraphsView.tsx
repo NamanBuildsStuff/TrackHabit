@@ -238,18 +238,19 @@ export function GraphsView({
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <StatCard label="Consistency" value={`${overview.completionRate}%`} />
+        <StatCard label="Consistency" value={`${overview.completionRate}%`} stagger={0} />
         <StatCard
           label="Best active streak"
           value={`${overview.bestStreak}d`}
           icon={<Flame className="h-3.5 w-3.5 text-amber-500" />}
+          stagger={1}
         />
-        <StatCard label="Total logs" value={String(overview.totalEntries)} />
-        <StatCard label="Active habits" value={String(overview.activeCount)} />
+        <StatCard label="Total logs" value={String(overview.totalEntries)} stagger={2} />
+        <StatCard label="Active habits" value={String(overview.activeCount)} stagger={3} />
       </div>
 
       {/* Per-Habit Graph Card */}
-      <section className="th-card p-4 sm:p-5">
+      <section className="th-card th-card-enter p-4 sm:p-5" style={{ '--stagger': 4 } as React.CSSProperties}>
         {/* Habit selector pills */}
         <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {activeHabits.map((h) => {
@@ -259,7 +260,7 @@ export function GraphsView({
                 key={h.id}
                 type="button"
                 onClick={() => setSelectedHabitId(h.id)}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition"
+                className="th-press inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
                 style={
                   active
                     ? {
@@ -497,7 +498,7 @@ export function GraphsView({
       </section>
 
       {/* Overall 12-week Activity Heatmap */}
-      <section className="th-card p-4 sm:p-5">
+      <section className="th-card th-card-enter p-4 sm:p-5" style={{ '--stagger': 5 } as React.CSSProperties}>
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4" style={{ color: 'var(--th-muted)' }} />
@@ -543,13 +544,18 @@ function StatCard({
   label,
   value,
   icon,
+  stagger = 0,
 }: {
   label: string
   value: string
   icon?: React.ReactNode
+  stagger?: number
 }) {
   return (
-    <div className="th-card p-3.5">
+    <div
+      className="th-card th-card-interactive th-card-enter p-3.5"
+      style={{ '--stagger': stagger } as React.CSSProperties}
+    >
       <div className="text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
         {label}
       </div>

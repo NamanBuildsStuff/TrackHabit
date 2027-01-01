@@ -117,6 +117,64 @@ function mixHex(a: string, b: string, weightB: number): string {
   return rgbToHex(r1 * (1 - w) + r2 * w, g1 * (1 - w) + g2 * w, b1 * (1 - w) + b2 * w)
 }
 
+function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
+  const rn = r / 255
+  const gn = g / 255
+  const bn = b / 255
+  const max = Math.max(rn, gn, bn)
+  const min = Math.min(rn, gn, bn)
+  const l = (max + min) / 2
+  if (max === min) return [0, 0, l]
+  const d = max - min
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
+  let h = 0
+  if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0)
+  else if (max === gn) h = (bn - rn) / d + 2
+  else h = (rn - gn) / d + 4
+  return [h * 60, s, l]
+}
+
+function hslToHex(h: number, s: number, l: number): string {
+  const hn = ((h % 360) + 360) % 360
+  const sn = Math.max(0, Math.min(1, s))
+  const ln = Math.max(0, Math.min(1, l))
+  const c = (1 - Math.abs(2 * ln - 1)) * sn
+  const x = c * (1 - Math.abs(((hn / 60) % 2) - 1))
+  const m = ln - c / 2
+  let r = 0
+  let g = 0
+  let b = 0
+  if (hn < 60) [r, g, b] = [c, x, 0]
+  else if (hn < 120) [r, g, b] = [x, c, 0]
+  else if (hn < 180) [r, g, b] = [0, c, x]
+  else if (hn < 240) [r, g, b] = [0, x, c]
+  else if (hn < 300) [r, g, b] = [x, 0, c]
+  else [r, g, b] = [c, 0, x]
+  return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255)
+}
+
+/**
+ * Derives 3 harmonious aurora colors from the user's accent color.
+ * For monochrome/neutral accents, gently defaults to a refined mint-to-sky aura.
+ */
+function deriveAuroraColors(accentHex: string, dark: boolean): [string, string, string] {
+  const [r, g, b] = hexToRgb(accentHex)
+  const [h, s] = rgbToHsl(r, g, b)
+
+  // Low-saturation monochrome accent -> serene mint/cyan/sky aurora
+  if (s < 0.14) {
+    return dark ? ['#10b981', '#38bdf8', '#818cf8'] : ['#6ee7b7', '#7dd3fc', '#a7f3d0']
+  }
+
+  // Chromatic accent -> analogous harmony anchored on the accent's exact hue
+  const sat = Math.min(0.85, Math.max(0.55, s))
+  const light = dark ? 0.56 : 0.66
+  const aura1 = hslToHex(h, sat, light)
+  const aura2 = hslToHex(h + 32, Math.min(0.88, sat + 0.08), dark ? 0.58 : 0.7)
+  const aura3 = hslToHex(h - 26, Math.max(0.45, sat - 0.05), dark ? 0.52 : 0.72)
+  return [aura1, aura2, aura3]
+}
+
 export function getLuminance(hex: string): number {
   const [r, g, b] = hexToRgb(hex).map((c) => {
     const s = c / 255
@@ -172,6 +230,7 @@ export function applyThemeToDocument(uiConfig: UiConfig, systemPrefersDark: bool
   const muted = mixHex(palette.text, palette.bg, 0.48)
   const accentFg = getContrastForeground(palette.accent)
   const radius = RADIUS_TOKENS[uiConfig.radius] ?? RADIUS_TOKENS.soft
+  const [aura1, aura2, aura3] = deriveAuroraColors(palette.accent, dark)
 
   root.style.setProperty('--th-bg', palette.bg)
   root.style.setProperty('--th-surface', palette.surface)
@@ -184,8 +243,11 @@ export function applyThemeToDocument(uiConfig: UiConfig, systemPrefersDark: bool
   root.style.setProperty('--th-accent-fg', accentFg)
   root.style.setProperty('--th-radius-card', radius.card)
   root.style.setProperty('--th-radius-control', radius.control)
+  root.style.setProperty('--th-aura-1', aura1)
+  root.style.setProperty('--th-aura-2', aura2)
+  root.style.setProperty('--th-aura-3', aura3)
+  root.style.setProperty('--th-aura-opacity', dark ? '0.24' : '0.42')
 
-  // Update browser theme-color meta tag dynamically for mobile status bar harmony
   const meta = document.querySelector('meta[name="theme-color"]')
   if (meta) {
     meta.setAttribute('content', palette.bg)
@@ -209,5 +271,6 @@ export function mergeUiConfig(raw: unknown): UiConfig {
       obj.radius === 'sharp' || obj.radius === 'round' || obj.radius === 'soft'
         ? obj.radius
         : DEFAULT_UI_CONFIG.radius,
+    ambientGradient: obj.ambientGradient !== false,
   }
 }

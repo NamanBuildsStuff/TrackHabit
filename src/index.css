@@ -7,7 +7,6 @@
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    /* Default Warm Paper light tokens (overridden dynamically by themes.ts) */
     --th-bg: #f9f5ef;
     --th-surface: #ffffff;
     --th-surface-alt: #f3efe9;
@@ -19,6 +18,11 @@
     --th-accent-fg: #fafafa;
     --th-radius-card: 1.125rem;
     --th-radius-control: 0.75rem;
+    --th-aura-1: #6ee7b7;
+    --th-aura-2: #7dd3fc;
+    --th-aura-3: #a7f3d0;
+    --th-aura-opacity: 0.42;
+    --th-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   html {
@@ -35,7 +39,7 @@
     background-color: var(--th-bg);
     color: var(--th-text);
     min-height: 100dvh;
-    transition: background-color 180ms ease, color 180ms ease;
+    transition: background-color 260ms ease, color 220ms ease;
   }
 
   /* Keep browser autofill readable in every custom theme */
@@ -49,19 +53,201 @@
   }
 }
 
+/* =========================================================
+   Keyframes: Ambient Aurora, Page/Card Entrances, Shimmer
+   ========================================================= */
+
+@keyframes auroraDriftA {
+  0% {
+    transform: translate3d(-8%, -6%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(10%, 6%, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-2%, 10%, 0) scale(0.96);
+  }
+}
+
+@keyframes auroraDriftB {
+  0% {
+    transform: translate3d(10%, -8%, 0) scale(1.06);
+  }
+  50% {
+    transform: translate3d(-12%, 4%, 0) scale(0.94);
+  }
+  100% {
+    transform: translate3d(4%, 8%, 0) scale(1.1);
+  }
+}
+
+@keyframes auroraDriftC {
+  0% {
+    transform: translate3d(0%, 2%, 0) scale(0.95);
+  }
+  50% {
+    transform: translate3d(-8%, -8%, 0) scale(1.1);
+  }
+  100% {
+    transform: translate3d(8%, 4%, 0) scale(1);
+  }
+}
+
+@keyframes thPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes thCardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes thModalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes thModalPanelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes thCheckPop {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes thShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* =========================================================
+   Utility & Component Classes
+   ========================================================= */
+
 .font-mono-nums {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
+.th-aurora-orb-a {
+  background: radial-gradient(circle at center, var(--th-aura-1) 0%, transparent 68%);
+  animation: auroraDriftA 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.th-aurora-orb-b {
+  background: radial-gradient(circle at center, var(--th-aura-2) 0%, transparent 68%);
+  animation: auroraDriftB 23s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.th-aurora-orb-c {
+  background: radial-gradient(circle at center, var(--th-aura-3) 0%, transparent 70%);
+  animation: auroraDriftC 27s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.th-page-enter {
+  animation: thPageEnter 300ms var(--th-ease-spring) both;
+}
+
+.th-card-enter {
+  animation: thCardEnter 360ms var(--th-ease-spring) both;
+  animation-delay: calc(var(--stagger, 0) * 42ms);
+}
+
+.th-modal-backdrop {
+  animation: thModalBackdropIn 180ms ease-out both;
+}
+
+.th-modal-panel {
+  animation: thModalPanelIn 280ms var(--th-ease-spring) both;
+}
+
+.th-check-pop {
+  animation: thCheckPop 280ms var(--th-ease-spring);
+}
+
+.th-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--th-surface-alt);
+}
+
+.th-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--th-text) 7%, transparent) 50%,
+    transparent 100%
+  );
+  animation: thShimmer 1.4s ease-in-out infinite;
+}
+
 .th-card {
-  background-color: var(--th-surface);
+  background-color: color-mix(in srgb, var(--th-surface) 84%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--th-border);
   border-radius: var(--th-radius-card);
+  transition:
+    transform 220ms var(--th-ease-spring),
+    border-color 180ms ease,
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+.th-card-interactive:hover {
+  border-color: var(--th-border-strong);
+  transform: translateY(-1.5px);
+  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.14);
+}
+
+.dark .th-card-interactive:hover {
+  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.55);
 }
 
 .th-surface-alt {
-  background-color: var(--th-surface-alt);
+  background-color: color-mix(in srgb, var(--th-surface-alt) 85%, transparent);
 }
 
 .th-control {
@@ -74,7 +260,10 @@
   color: var(--th-text);
   border-radius: var(--th-radius-control);
   outline: none;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 180ms ease;
 }
 
 .th-input::placeholder {
@@ -85,30 +274,66 @@
 .th-input:focus {
   background-color: var(--th-surface);
   border-color: var(--th-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--th-accent) 12%, transparent);
 }
 
 .th-btn-primary {
   background-color: var(--th-accent);
   color: var(--th-accent-fg);
   border-radius: var(--th-radius-control);
-  transition: opacity 150ms ease, transform 120ms ease;
+  transition:
+    transform 180ms var(--th-ease-spring),
+    opacity 150ms ease,
+    box-shadow 200ms ease;
 }
 
 .th-btn-primary:hover:not(:disabled) {
-  opacity: 0.9;
+  opacity: 0.93;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--th-accent) 65%, transparent);
+}
+
+.th-btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
 }
 
 .th-btn-secondary {
-  background-color: var(--th-surface);
+  background-color: color-mix(in srgb, var(--th-surface) 88%, transparent);
   border: 1px solid var(--th-border);
   color: var(--th-text);
   border-radius: var(--th-radius-control);
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition:
+    transform 180ms var(--th-ease-spring),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease;
 }
 
 .th-btn-secondary:hover:not(:disabled) {
   background-color: var(--th-surface-alt);
   border-color: var(--th-border-strong);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.14);
+}
+
+.th-btn-secondary:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+}
+
+.th-press {
+  transition:
+    transform 180ms var(--th-ease-spring),
+    background-color 160ms ease,
+    color 160ms ease,
+    opacity 150ms ease;
+}
+
+.th-press:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.th-press:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .emoji-grayscale {
@@ -133,4 +358,27 @@
 ::-webkit-scrollbar-thumb {
   background: rgba(161, 161, 170, 0.35);
   border-radius: 9999px;
+}
+
+/* Respect OS reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .th-aurora-orb-a,
+  .th-aurora-orb-b,
+  .th-aurora-orb-c,
+  .th-page-enter,
+  .th-card-enter,
+  .th-modal-backdrop,
+  .th-modal-panel,
+  .th-check-pop,
+  .th-shimmer::after {
+    animation: none !important;
+  }
+
+  .th-card,
+  .th-btn-primary,
+  .th-btn-secondary,
+  .th-press {
+    transition: none !important;
+    transform: none !important;
+  }
 }

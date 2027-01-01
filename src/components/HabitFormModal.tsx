@@ -168,12 +168,12 @@ export function HabitFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
+    <div className="th-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-label={initialHabit ? 'Edit habit' : 'New habit'}
-        className="th-card max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-xl sm:p-6"
+        className="th-card th-modal-panel max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-xl sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>

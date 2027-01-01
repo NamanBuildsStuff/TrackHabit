@@ -40,12 +40,12 @@ export function PasswordRecoveryModal({ onComplete, onClose }: PasswordRecoveryM
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+    <div className="th-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Set new password"
-        className="th-card w-full max-w-sm p-6 shadow-xl"
+        className="th-card th-modal-panel w-full max-w-sm p-6 shadow-xl"
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
