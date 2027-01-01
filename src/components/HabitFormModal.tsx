@@ -233,9 +233,17 @@ export function HabitFormModal({
               <button
                 type="button"
                 onClick={() => setShowIconPicker((v) => !v)}
+                aria-expanded={showIconPicker}
                 title="Choose vector icon"
                 aria-label="Choose habit icon"
-                className="th-press shrink-0 rounded-xl ring-offset-2 transition focus-visible:ring-2"
+                className="th-press shrink-0 rounded-xl outline-none"
+                style={
+                  showIconPicker
+                    ? {
+                        boxShadow: '0 0 0 2px var(--th-surface), 0 0 0 3.5px var(--th-accent)',
+                      }
+                    : undefined
+                }
               >
                 <HabitIconBadge
                   emoji={emoji}
@@ -256,88 +264,93 @@ export function HabitFormModal({
               />
             </div>
 
-            {showIconPicker && (
-              <div
-                className="th-surface-alt mt-2.5 rounded-2xl border p-3"
-                style={{ borderColor: 'var(--th-border)' }}
-              >
-                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
-                    Choose a vector symbol
-                  </span>
+            {/* Smooth animated accordion dropdown for vector icon picker */}
+            <div className="th-week-row" data-open={showIconPicker} aria-hidden={!showIconPicker}>
+              <div className="th-week-row-inner">
+                <div
+                  className="th-surface-alt mt-2.5 rounded-2xl border p-3"
+                  style={{ borderColor: 'var(--th-border)' }}
+                >
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                      Choose a vector symbol
+                    </span>
 
-                  {/* Color vs Grayscale badge toggle */}
-                  <div
-                    className="inline-flex rounded-lg border p-0.5 text-[11px] font-medium"
-                    style={{
-                      backgroundColor: 'var(--th-surface)',
-                      borderColor: 'var(--th-border)',
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onChangeEmojiStyle('color')}
-                      className="rounded-md px-2 py-0.5 transition"
-                      style={
-                        emojiStyle === 'color'
-                          ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
-                          : { color: 'var(--th-muted)' }
-                      }
+                    <div
+                      className="inline-flex rounded-lg border p-0.5 text-[11px] font-medium"
+                      style={{
+                        backgroundColor: 'var(--th-surface)',
+                        borderColor: 'var(--th-border)',
+                      }}
                     >
-                      Color
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onChangeEmojiStyle('grayscale')}
-                      className="rounded-md px-2 py-0.5 transition"
-                      style={
-                        emojiStyle === 'grayscale'
-                          ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
-                          : { color: 'var(--th-muted)' }
-                      }
-                    >
-                      Grayscale
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
-                  {VECTOR_HABIT_ICONS.map((item) => {
-                    const IconComp = item.icon
-                    const selected = emoji === item.id
-                    const bg = emojiStyle === 'grayscale' ? '#27272a' : color
-                    return (
                       <button
-                        key={item.id}
                         type="button"
-                        title={item.label}
-                        aria-label={item.label}
-                        onClick={() => {
-                          setEmoji(item.id)
-                          setShowIconPicker(false)
-                        }}
-                        className="th-press flex h-10 items-center justify-center rounded-xl transition"
+                        tabIndex={showIconPicker ? 0 : -1}
+                        onClick={() => onChangeEmojiStyle('color')}
+                        className="th-press rounded-md px-2 py-0.5 outline-none"
                         style={
-                          selected
-                            ? {
-                                backgroundColor: bg,
-                                color: '#fafafa',
-                                boxShadow: '0 0 0 2px var(--th-surface), 0 0 0 4px var(--th-accent)',
-                              }
-                            : {
-                                backgroundColor: bg,
-                                color: '#fafafa',
-                                opacity: 0.78,
-                              }
+                          emojiStyle === 'color'
+                            ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                            : { color: 'var(--th-muted)' }
                         }
                       >
-                        <IconComp className="h-[18px] w-[18px] stroke-[2]" />
+                        Color
                       </button>
-                    )
-                  })}
+                      <button
+                        type="button"
+                        tabIndex={showIconPicker ? 0 : -1}
+                        onClick={() => onChangeEmojiStyle('grayscale')}
+                        className="th-press rounded-md px-2 py-0.5 outline-none"
+                        style={
+                          emojiStyle === 'grayscale'
+                            ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                            : { color: 'var(--th-muted)' }
+                        }
+                      >
+                        Grayscale
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+                    {VECTOR_HABIT_ICONS.map((item) => {
+                      const IconComp = item.icon
+                      const selected = emoji === item.id
+                      const bg = emojiStyle === 'grayscale' ? '#27272a' : color
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          tabIndex={showIconPicker ? 0 : -1}
+                          title={item.label}
+                          aria-label={item.label}
+                          onClick={() => {
+                            setEmoji(item.id)
+                            setShowIconPicker(false)
+                          }}
+                          className="th-press flex h-10 items-center justify-center rounded-xl outline-none"
+                          style={
+                            selected
+                              ? {
+                                  backgroundColor: bg,
+                                  color: '#fafafa',
+                                  boxShadow: '0 0 0 2px var(--th-surface), 0 0 0 3.5px var(--th-accent)',
+                                }
+                              : {
+                                  backgroundColor: bg,
+                                  color: '#fafafa',
+                                  opacity: 0.82,
+                                }
+                          }
+                        >
+                          <IconComp className="h-[18px] w-[18px] stroke-[2]" />
+                        </button>
+                      )
+                    })}
+                  </div>
                 </div>
               </div>
-            )}
+            </div>
           </div>
 
           <div>
@@ -352,7 +365,7 @@ export function HabitFormModal({
               maxLength={200}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Leave blank for a clean single-line habit"
+              placeholder="Describe your habits"
               className="th-input w-full px-3.5 py-2 text-sm"
             />
           </div>
@@ -380,7 +393,7 @@ export function HabitFormModal({
                     key={item.id}
                     type="button"
                     onClick={() => setEntryType(item.id)}
-                    className="th-control flex flex-col items-start border p-2.5 text-left transition"
+                    className="th-control th-press flex flex-col items-start border p-2.5 text-left outline-none"
                     style={
                       active
                         ? {
@@ -404,54 +417,59 @@ export function HabitFormModal({
             </div>
           </div>
 
-          {/* Number config */}
-          {entryType === 'number' && (
-            <div
-              className="th-surface-alt grid grid-cols-3 gap-2.5 rounded-xl border p-3"
-              style={{ borderColor: 'var(--th-border)' }}
-            >
-              <div>
-                <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
-                  Unit
-                </label>
-                <input
-                  type="text"
-                  maxLength={20}
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  placeholder="kg, min, L"
-                  className="th-input w-full px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
-                  Target
-                </label>
-                <input
-                  type="number"
-                  step="any"
-                  value={targetValue}
-                  onChange={(e) => setTargetValue(e.target.value)}
-                  placeholder="e.g. 70"
-                  className="th-input font-mono-nums w-full px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
-                  Goal rule
-                </label>
-                <select
-                  value={targetDirection}
-                  onChange={(e) => setTargetDirection(e.target.value as TargetDirection)}
-                  className="th-input w-full px-2 py-1.5 text-xs"
-                >
-                  <option value="at_least">At least ≥</option>
-                  <option value="at_most">At most ≤</option>
-                  <option value="exact">Exact =</option>
-                </select>
+          {/* Smooth animated Digits config section */}
+          <div className="th-week-row" data-open={entryType === 'number'} aria-hidden={entryType !== 'number'}>
+            <div className="th-week-row-inner">
+              <div
+                className="th-surface-alt grid grid-cols-3 gap-2.5 rounded-xl border p-3"
+                style={{ borderColor: 'var(--th-border)' }}
+              >
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                    Unit
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={20}
+                    tabIndex={entryType === 'number' ? 0 : -1}
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    placeholder="kg, min, L"
+                    className="th-input w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                    Target
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    tabIndex={entryType === 'number' ? 0 : -1}
+                    value={targetValue}
+                    onChange={(e) => setTargetValue(e.target.value)}
+                    placeholder="e.g. 70"
+                    className="th-input font-mono-nums w-full px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                    Goal rule
+                  </label>
+                  <select
+                    tabIndex={entryType === 'number' ? 0 : -1}
+                    value={targetDirection}
+                    onChange={(e) => setTargetDirection(e.target.value as TargetDirection)}
+                    className="th-input w-full px-2 py-1.5 text-xs"
+                  >
+                    <option value="at_least">At least ≥</option>
+                    <option value="at_most">At most ≤</option>
+                    <option value="exact">Exact =</option>
+                  </select>
+                </div>
               </div>
             </div>
-          )}
+          </div>
 
           {/* Reminder times */}
           <div>
@@ -538,7 +556,7 @@ export function HabitFormModal({
                     key={d.day}
                     type="button"
                     onClick={() => toggleDay(d.day)}
-                    className="th-control border py-2 text-xs font-medium transition"
+                    className="th-control th-press border py-2 text-xs font-medium outline-none"
                     style={
                       selected
                         ? {
@@ -575,7 +593,7 @@ export function HabitFormModal({
                   type="button"
                   title={swatch.name}
                   onClick={() => setColor(swatch.value)}
-                  className={`h-7 w-7 rounded-full transition ${
+                  className={`th-press h-7 w-7 rounded-full outline-none ${
                     color === swatch.value ? 'scale-110' : 'opacity-80 hover:opacity-100'
                   }`}
                   style={{
