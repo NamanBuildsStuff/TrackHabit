@@ -203,7 +203,7 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Weight Check, Read 20 pages, Meditate"
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
             />
           </div>
 
@@ -217,7 +217,7 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Right after waking up"
-              className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 py-2 text-sm text-zinc-900 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+              className="w-full rounded-xl border border-zinc-200 bg-zinc-50/50 px-3.5 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
             />
           </div>
 
@@ -314,7 +314,7 @@ export function HabitFormModal({ initialHabit, onSave, onClose }: HabitFormModal
                   type="time"
                   value={newTime}
                   onChange={(e) => setNewTime(e.target.value)}
-                  className="font-mono-nums w-full rounded-xl border border-zinc-200 bg-zinc-50/50 py-2 pr-3 pl-9 text-xs text-zinc-900 outline-none focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="font-mono-nums w-full rounded-xl border border-zinc-200 bg-zinc-50/50 py-2 pr-3 pl-9 text-xs text-zinc-900 outline-none focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
                 />
               </div>
               <button

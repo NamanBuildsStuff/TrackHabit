@@ -479,7 +479,7 @@ function HabitCard({
                     if (e.key === 'Enter') void saveNumber()
                   }}
                   placeholder={previousNumeric !== null ? `${previousNumeric}` : '0'}
-                  className="font-mono-nums w-36 rounded-xl border border-zinc-200 bg-zinc-50/70 py-1.5 pr-14 pl-3 text-sm font-medium text-zinc-900 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+                  className="font-mono-nums w-36 rounded-xl border border-zinc-200 bg-zinc-50/70 py-1.5 pr-14 pl-3 text-sm font-medium text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
                 />
                 {habit.unit && (
                   <span className="pointer-events-none absolute right-3 text-xs text-zinc-400">
@@ -548,7 +548,7 @@ function HabitCard({
                       if (e.key === 'Enter') void saveText()
                     }}
                     placeholder="Write a quick note..."
-                    className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs text-zinc-900 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:focus:border-zinc-400"
+                    className="flex-1 rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:bg-white dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
                   />
                   <div className="flex items-center gap-1.5">
                     <button

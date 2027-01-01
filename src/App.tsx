@@ -19,7 +19,11 @@ import { HabitsManageView } from './components/HabitsManageView'
 import { SettingsView } from './components/SettingsView'
 import { TodayView } from './components/TodayView'
 import { getTodayKey } from './lib/dates'
-import { checkDueReminders, type ReminderAlert } from './lib/notifications'
+import {
+  checkDueReminders,
+  requestNotificationPermission,
+  type ReminderAlert,
+} from './lib/notifications'
 import {
   clearLocalData,
   createCloudHabit,
@@ -80,6 +84,7 @@ export function App() {
   const [habitModalOpen, setHabitModalOpen] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
   const [activeAlerts, setActiveAlerts] = useState<ReminderAlert[]>([])
+  const [dismissedReminderNudge, setDismissedReminderNudge] = useState(false)
 
   const isCloud = Boolean(session?.user)
 
@@ -161,7 +166,7 @@ export function App() {
     void refreshData()
   }, [authReady, refreshData])
 
-  // Scheduled reminder checker (runs every 15s while app is open)
+  // Scheduled reminder checker (runs every 15s + whenever tab regains focus)
   useEffect(() => {
     if (!prefs.notifications_enabled || habits.length === 0) return
 
@@ -173,9 +178,19 @@ export function App() {
       })
     }
 
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') runCheck()
+    }
+
     runCheck()
     const timer = window.setInterval(runCheck, 15_000)
-    return () => window.clearInterval(timer)
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('focus', runCheck)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('focus', runCheck)
+    }
   }, [habits, entries, prefs.notifications_enabled])
 
   function handleContinueLocal() {
@@ -215,6 +230,11 @@ export function App() {
         saveLocalHabits(next)
       }
       setEditingHabit(null)
+      if (input.reminder_times.length > 0 && !prefs.notifications_enabled) {
+        void requestNotificationPermission().then((p) => {
+          if (p === 'granted') void handleUpdatePrefs({ notifications_enabled: true })
+        })
+      }
       return
     }
 
@@ -243,6 +263,12 @@ export function App() {
       const next = [...habits, created]
       setHabits(next)
       saveLocalHabits(next)
+    }
+
+    if (input.reminder_times.length > 0 && !prefs.notifications_enabled) {
+      void requestNotificationPermission().then((p) => {
+        if (p === 'granted') void handleUpdatePrefs({ notifications_enabled: true })
+      })
     }
   }
 
@@ -484,6 +510,39 @@ export function App() {
           </div>
         )}
 
+        {/* Subtle one-tap nudge when habits have reminder times but reminders are off */}
+        {!prefs.notifications_enabled &&
+          !dismissedReminderNudge &&
+          tab === 'today' &&
+          habits.some((h) => !h.is_archived && h.reminder_times.length > 0) && (
+            <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-zinc-200/90 bg-white px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900/80">
+              <div className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                <Bell className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                <span>You have scheduled habit reminders. Turn on notifications?</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await requestNotificationPermission()
+                    await handleUpdatePrefs({ notifications_enabled: true })
+                  }}
+                  className="rounded-lg bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+                >
+                  Enable
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDismissedReminderNudge(true)}
+                  aria-label="Dismiss"
+                  className="rounded-lg p-1 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+
         {syncError && (
           <div className="mb-4 flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
             <span>{syncError}</span>
@@ -549,6 +608,9 @@ export function App() {
                 onOpenAuth={() => setShowAuthModal(true)}
                 onSignOut={handleSignOut}
                 onMigrateLocal={handleMigrateLocal}
+                onTriggerAlert={(alert) =>
+                  setActiveAlerts((prev) => [...prev, alert])
+                }
               />
             )}
           </>

@@ -1,9 +1,11 @@
-const CACHE_NAME = 'trackhabit-v1';
+const CACHE_NAME = 'trackhabit-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './manifest.webmanifest', './icon.svg']).catch(() => {}))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(['./', './manifest.webmanifest', './icon.svg', './icon-192.png']).catch(() => {}))
   );
 });
 

@@ -18,9 +18,12 @@ import {
 import { exportAllAsJson, exportEntriesAsCsv } from '../lib/exportData'
 import {
   downloadRemindersIcs,
+  getNextUpcomingReminder,
   getNotificationPermission,
+  playReminderChime,
   requestNotificationPermission,
   sendBrowserNotification,
+  type ReminderAlert,
 } from '../lib/notifications'
 import { SUPABASE_URL } from '../lib/supabase'
 import type { Habit, HabitEntry, ThemeMode, UserPreferences } from '../types/habit'
@@ -35,6 +38,7 @@ interface SettingsViewProps {
   onOpenAuth: () => void
   onSignOut: () => Promise<void> | void
   onMigrateLocal: () => Promise<void>
+  onTriggerAlert: (alert: ReminderAlert) => void
 }
 
 export function SettingsView({
@@ -47,37 +51,83 @@ export function SettingsView({
   onOpenAuth,
   onSignOut,
   onMigrateLocal,
+  onTriggerAlert,
 }: SettingsViewProps) {
   const [perm, setPerm] = useState(getNotificationPermission)
-  const [testSent, setTestSent] = useState(false)
+  const [notifFeedback, setNotifFeedback] = useState<{
+    tone: 'success' | 'warn'
+    text: string
+  } | null>(null)
   const [migrating, setMigrating] = useState(false)
   const [copiedSql, setCopiedSql] = useState(false)
 
   const activeRemindersCount = habits.filter((h) => !h.is_archived && h.reminder_times.length > 0).length
+  const nextReminder = getNextUpcomingReminder(habits, entries)
 
   async function handleToggleNotifications() {
+    setNotifFeedback(null)
     if (!prefs.notifications_enabled) {
       const nextPerm = await requestNotificationPermission()
       setPerm(nextPerm)
       await onUpdatePrefs({ notifications_enabled: true })
+      if (nextPerm === 'granted') {
+        setNotifFeedback({
+          tone: 'success',
+          text: 'Reminders enabled! Browser notifications and in-app chimes are active.',
+        })
+      } else if (nextPerm === 'denied') {
+        setNotifFeedback({
+          tone: 'warn',
+          text: 'In-app reminders enabled, but browser notifications are blocked in site settings. Allow them in your browser or export .ics phone alerts.',
+        })
+      } else if (nextPerm === 'unsupported') {
+        setNotifFeedback({
+          tone: 'warn',
+          text: 'In-app reminders enabled. For iOS/mobile system alerts, Add TrackHabit to Home Screen or use Export .ics below.',
+        })
+      }
     } else {
       await onUpdatePrefs({ notifications_enabled: false })
     }
   }
 
   async function handleTestNotification() {
+    setNotifFeedback(null)
     let currentPerm = getNotificationPermission()
     if (currentPerm === 'default') {
       currentPerm = await requestNotificationPermission()
       setPerm(currentPerm)
     }
-    const ok = await sendBrowserNotification(
+
+    if (!prefs.notifications_enabled) {
+      await onUpdatePrefs({ notifications_enabled: true })
+    }
+
+    // Always trigger in-app banner + gentle chime for immediate feedback
+    playReminderChime()
+    onTriggerAlert({
+      id: `test-${Date.now()}`,
+      habitId: 0,
+      habitName: 'Reminder Test',
+      time: new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+      message: 'Notifications are working! You will be nudged at your scheduled habit times.',
+    })
+
+    const res = await sendBrowserNotification(
       'TrackHabit Reminder Test',
       'Notifications are ready! You will be nudged at your scheduled habit times.'
     )
-    if (ok) {
-      setTestSent(true)
-      setTimeout(() => setTestSent(false), 3000)
+
+    if (res.ok) {
+      setNotifFeedback({
+        tone: 'success',
+        text: 'Test notification sent! If you didn’t see an OS popup, check that Do Not Disturb / Focus mode is off and your browser is allowed to notify in System Settings.',
+      })
+    } else {
+      setNotifFeedback({
+        tone: 'warn',
+        text: res.error || 'System notification unavailable here, but the in-app banner & chime above worked.',
+      })
     }
   }
 
@@ -189,8 +239,16 @@ order by entry_date desc;`
               </h3>
               <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
                 {activeRemindersCount} active habit{activeRemindersCount === 1 ? '' : 's'} with scheduled times ·
-                Browser permission:{' '}
+                Permission:{' '}
                 <span className="font-medium text-zinc-700 dark:text-zinc-300">{perm}</span>
+                {nextReminder && (
+                  <>
+                    {' · '}Next:{' '}
+                    <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                      {nextReminder.habitName} ({nextReminder.timeLabel})
+                    </span>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -218,8 +276,8 @@ order by entry_date desc;`
             onClick={() => void handleTestNotification()}
             className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-medium text-zinc-700 transition hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >
-            {testSent ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Bell className="h-3.5 w-3.5" />}
-            {testSent ? 'Notification sent' : 'Test browser notification'}
+            <Bell className="h-3.5 w-3.5" />
+            Test notification
           </button>
 
           <button
@@ -232,6 +290,18 @@ order by entry_date desc;`
             Export phone calendar alerts (.ics)
           </button>
         </div>
+
+        {notifFeedback && (
+          <div
+            className={`mt-3 rounded-xl border px-3 py-2 text-xs leading-relaxed ${
+              notifFeedback.tone === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300'
+                : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
+            }`}
+          >
+            {notifFeedback.text}
+          </div>
+        )}
 
         <p className="mt-3 text-[11px] leading-relaxed text-zinc-400 dark:text-zinc-500">
           Tip for phones: Add TrackHabit to your Home Screen for app-like access. Browser reminders fire while

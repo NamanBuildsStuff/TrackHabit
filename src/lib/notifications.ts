@@ -1,4 +1,10 @@
-import { formatTime12h, getTodayKey, isEntryLogged, isHabitScheduledForDate, normalizeTime } from './dates'
+import {
+  formatTime12h,
+  getTodayKey,
+  isEntryLogged,
+  isHabitScheduledForDate,
+  normalizeTime,
+} from './dates'
 import type { Habit, HabitEntry } from '../types/habit'
 
 const FIRED_REMINDERS_KEY = 'trackhabit.firedReminders.v1'
@@ -11,11 +17,27 @@ export interface ReminderAlert {
   message: string
 }
 
+export interface NotificationResult {
+  ok: boolean
+  method?: 'sw' | 'window'
+  error?: string
+}
+
 export function getNotificationPermission(): NotificationPermission | 'unsupported' {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return 'unsupported'
   }
   return Notification.permission
+}
+
+export function isIosSafariNotStandalone(): boolean {
+  if (typeof window === 'undefined') return false
+  const ua = window.navigator.userAgent
+  const isIos = /iPad|iPhone|iPod/.test(ua) || (ua.includes('Mac') && 'ontouchend' in document)
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  return isIos && !isStandalone
 }
 
 export async function requestNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
@@ -29,30 +51,113 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
   }
 }
 
-export async function sendBrowserNotification(title: string, body: string): Promise<boolean> {
-  if (typeof window === 'undefined' || !('Notification' in window)) return false
-  if (Notification.permission !== 'granted') return false
-
+export function playReminderChime() {
+  if (typeof window === 'undefined') return
   try {
-    if ('serviceWorker' in navigator) {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const now = ctx.currentTime
+
+    const playTone = (freq: number, start: number, duration: number) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(freq, start)
+      gain.gain.setValueAtTime(0.001, start)
+      gain.gain.exponentialRampToValueAtTime(0.12, start + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, start + duration)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(start)
+      osc.stop(start + duration)
+    }
+
+    playTone(587.33, now, 0.18) // D5
+    playTone(880.0, now + 0.12, 0.28) // A5
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {})
+    }, 600)
+  } catch {
+    // Ignore autoplay / audio context restrictions
+  }
+}
+
+export async function sendBrowserNotification(
+  title: string,
+  body: string
+): Promise<NotificationResult> {
+  if (typeof window === 'undefined' || !('Notification' in window)) {
+    return {
+      ok: false,
+      error: isIosSafariNotStandalone()
+        ? 'iOS Safari only enables web notifications after you tap Share → Add to Home Screen.'
+        : 'This browser does not support Web Notifications.',
+    }
+  }
+
+  if (Notification.permission === 'denied') {
+    return {
+      ok: false,
+      error:
+        'Notifications are blocked for this site. Click the lock/site-settings icon in your browser address bar, allow Notifications, and reload.',
+    }
+  }
+
+  if (Notification.permission !== 'granted') {
+    return {
+      ok: false,
+      error: 'Notification permission was not granted yet.',
+    }
+  }
+
+  const iconUrl = new URL('./icon-192.png', window.location.href).href
+
+  // 1. Prefer an active Service Worker registration (required on Android/iOS PWA)
+  if ('serviceWorker' in navigator) {
+    try {
       const reg = await navigator.serviceWorker.getRegistration()
-      if (reg && 'showNotification' in reg) {
+      if (reg && reg.active && 'showNotification' in reg) {
         await reg.showNotification(title, {
           body,
-          icon: './icon.svg',
-          badge: './icon.svg',
+          icon: iconUrl,
+          badge: iconUrl,
           tag: `trackhabit-${Date.now()}`,
         })
-        return true
+        return { ok: true, method: 'sw' }
+      }
+    } catch {
+      // Fall through to standard Window Notification
+    }
+  }
+
+  // 2. Fallback to standard Window Notification API
+  try {
+    const n = new Notification(title, { body, icon: iconUrl })
+    n.onclick = () => {
+      window.focus()
+      n.close()
+    }
+    return { ok: true, method: 'window' }
+  } catch {
+    try {
+      const n = new Notification(title, { body })
+      n.onclick = () => {
+        window.focus()
+        n.close()
+      }
+      return { ok: true, method: 'window' }
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? `Browser rejected notification: ${err.message}`
+            : 'Browser could not display the notification.',
       }
     }
-    new Notification(title, {
-      body,
-      icon: './icon.svg',
-    })
-    return true
-  } catch {
-    return false
   }
 }
 
@@ -62,7 +167,6 @@ function getFiredSet(): Set<string> {
     if (!raw) return new Set()
     const parsed = JSON.parse(raw) as string[]
     const today = getTodayKey()
-    // Keep only today's fired markers
     return new Set(parsed.filter((item) => item.startsWith(`${today}:`)))
   } catch {
     return new Set()
@@ -75,6 +179,41 @@ function saveFiredSet(set: Set<string>) {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function getNextUpcomingReminder(
+  habits: Habit[],
+  entries: HabitEntry[]
+): { habitName: string; timeLabel: string } | null {
+  const now = new Date()
+  const today = getTodayKey()
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+
+  let best: { minutes: number; habitName: string; timeLabel: string } | null = null
+
+  for (const habit of habits) {
+    if (!isHabitScheduledForDate(habit, today)) continue
+    if (!habit.reminder_times || habit.reminder_times.length === 0) continue
+
+    const todayEntry = entries.find((e) => e.habit_id === habit.id && e.entry_date === today)
+    if (isEntryLogged(habit, todayEntry)) continue
+
+    for (const rawTime of habit.reminder_times) {
+      const normalized = normalizeTime(rawTime)
+      const [hStr, mStr] = normalized.split(':')
+      const targetMinutes = Number(hStr) * 60 + Number(mStr)
+      if (Number.isNaN(targetMinutes)) continue
+      if (targetMinutes >= nowMinutes && (!best || targetMinutes < best.minutes)) {
+        best = {
+          minutes: targetMinutes,
+          habitName: habit.name,
+          timeLabel: formatTime12h(normalized),
+        }
+      }
+    }
+  }
+
+  return best ? { habitName: best.habitName, timeLabel: best.timeLabel } : null
 }
 
 export function checkDueReminders(
@@ -104,9 +243,9 @@ export function checkDueReminders(
       const targetMinutes = Number(hStr) * 60 + Number(mStr)
       if (Number.isNaN(targetMinutes)) continue
 
-      // Fire within [0, 2] minutes of the scheduled time
+      // Fire within [0, 60] minutes of scheduled time (handles background tab throttling)
       const diff = nowMinutes - targetMinutes
-      if (diff >= 0 && diff <= 2) {
+      if (diff >= 0 && diff <= 60) {
         const marker = `${today}:${habit.id}:${normalized}`
         if (fired.has(marker)) continue
 
@@ -121,6 +260,7 @@ export function checkDueReminders(
               : `Time to check off ${habit.name}.`
 
         void sendBrowserNotification(`TrackHabit · ${habit.name}`, promptByType)
+        playReminderChime()
         onInAppReminder({
           id: marker,
           habitId: habit.id,
@@ -137,7 +277,6 @@ export function checkDueReminders(
   }
 }
 
-// Export recurring .ics calendar reminders for reliable phone alerts even when the browser is closed
 const ICS_DAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 
 export function downloadRemindersIcs(habits: Habit[]) {
@@ -167,7 +306,13 @@ export function downloadRemindersIcs(habits: Habit[]) {
     for (const rawTime of habit.reminder_times) {
       const [hh, mm] = normalizeTime(rawTime).split(':')
       const startTime = `${hh}${mm}00`
-      const endDate = new Date(today.getFullYear(), today.getMonth(), today.getDate(), Number(hh), Number(mm) + 15)
+      const endDate = new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate(),
+        Number(hh),
+        Number(mm) + 15
+      )
       const endTime = `${String(endDate.getHours()).padStart(2, '0')}${String(endDate.getMinutes()).padStart(2, '0')}00`
 
       lines.push(

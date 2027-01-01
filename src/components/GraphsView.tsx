@@ -428,7 +428,7 @@ export function GraphsView({ habits, entries }: GraphsViewProps) {
                       value={textSearch}
                       onChange={(e) => setTextSearch(e.target.value)}
                       placeholder="Filter notes..."
-                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-1 pr-2.5 pl-8 text-xs outline-none focus:border-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-1 pr-2.5 pl-8 text-xs text-zinc-900 placeholder:text-zinc-400 outline-none focus:border-zinc-900 focus:bg-white dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-400 dark:focus:bg-zinc-950"
                     />
                   </div>
                 </div>
