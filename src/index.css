@@ -382,6 +382,25 @@
   animation: thCalendarReveal 280ms var(--th-ease-spring) both;
 }
 
+/* Buttery CSS-grid height accordion for calendar expand/collapse */
+.th-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 380ms var(--th-ease-spring),
+    opacity 260ms ease;
+}
+
+.th-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.th-accordion-inner {
+  overflow: hidden;
+}
+
 .emoji-grayscale {
   filter: grayscale(1) contrast(1.08);
 }
@@ -423,7 +442,8 @@
   .th-card,
   .th-btn-primary,
   .th-btn-secondary,
-  .th-press {
+  .th-press,
+  .th-accordion {
     transition: none !important;
     transform: none !important;
   }

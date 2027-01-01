@@ -7,6 +7,7 @@ import {
   Clock,
   Flame,
   Hash,
+  Lock,
   Pencil,
   Plus,
   Type,
@@ -62,6 +63,7 @@ export function TodayView({
 }: TodayViewProps) {
   const today = getTodayKey()
   const todayDate = useMemo(() => parseDateKey(today), [today])
+  const isReadOnly = selectedDate !== today
 
   const [calendarExpanded, setCalendarExpanded] = useState(false)
   const [viewMonth, setViewMonth] = useState<{ year: number; monthIndex: number }>(() => {
@@ -69,7 +71,6 @@ export function TodayView({
     return { year: d.getFullYear(), monthIndex: d.getMonth() }
   })
 
-  // Keep viewed month synced when selectedDate changes from outside
   useEffect(() => {
     const d = parseDateKey(selectedDate)
     setViewMonth({ year: d.getFullYear(), monthIndex: d.getMonth() })
@@ -102,7 +103,6 @@ export function TodayView({
     return map
   }, [entries, selectedDate])
 
-  // Fast lookup map for calendar pip rendering across full month
   const entryLookup = useMemo(() => {
     const map = new Map<string, HabitEntry>()
     for (const e of entries) {
@@ -115,6 +115,7 @@ export function TodayView({
     return scheduledHabits.filter((h) => isEntryLogged(h, entryByHabit.get(h.id))).length
   }, [scheduledHabits, entryByHabit])
 
+  const allCompleted = scheduledHabits.length > 0 && completedCount === scheduledHabits.length
   const progressPct =
     scheduledHabits.length > 0 ? Math.round((completedCount / scheduledHabits.length) * 100) : 0
 
@@ -156,6 +157,7 @@ export function TodayView({
       isEntryLogged(h, entryLookup.get(`${h.id}:${dayKey}`))
     ).length
 
+    const dayAllDone = dayScheduled.length > 0 && dayDone === dayScheduled.length
     const greenPips = Math.min(dayDone, 4)
     const showMissedPip = !isFuture && !isToday && dayScheduled.length > 0 && dayDone === 0
 
@@ -201,9 +203,16 @@ export function TodayView({
           {d.getDate()}
         </span>
 
-        {/* Crisp rounded-square activity pips */}
-        <div className="mt-1.5 flex h-2 items-center justify-center gap-0.5">
-          {greenPips > 0 ? (
+        {/* Activity indicator: crisp emerald tick when 100% done, rounded-square pips when partial */}
+        <div className="mt-1.5 flex h-3.5 items-center justify-center gap-0.5">
+          {dayAllDone ? (
+            <span
+              title="All habits completed"
+              className="th-check-pop flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs"
+            >
+              <Check className="h-2.5 w-2.5 stroke-[3.5]" />
+            </span>
+          ) : greenPips > 0 ? (
             Array.from({ length: greenPips }).map((_, pipIdx) => (
               <span
                 key={pipIdx}
@@ -237,9 +246,20 @@ export function TodayView({
             <span className="block font-normal opacity-80">{greetingLine}</span>
             <span className="block">{resolvedName}</span>
           </h1>
-          <p className="mt-2 text-sm font-medium" style={{ color: 'var(--th-muted)' }}>
-            {formatFullDate(selectedDate)}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium" style={{ color: 'var(--th-muted)' }}>
+              {formatFullDate(selectedDate)}
+            </p>
+            {isReadOnly && (
+              <span
+                className="th-surface-alt inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+                style={{ color: 'var(--th-muted)' }}
+              >
+                <Lock className="h-3 w-3" />
+                View only
+              </span>
+            )}
+          </div>
         </div>
 
         <button
@@ -271,7 +291,7 @@ export function TodayView({
               onClick={() => setCalendarExpanded((v) => !v)}
               aria-expanded={calendarExpanded}
               aria-label={calendarExpanded ? 'Collapse month calendar' : 'Expand full month calendar'}
-              className="th-press inline-flex items-center gap-1.5 rounded-full px-2 py-1 -ml-2 text-base font-semibold tracking-tight sm:text-lg"
+              className="th-press -ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-base font-semibold tracking-tight sm:text-lg"
               style={{ color: 'var(--th-text)' }}
             >
               <span>
@@ -343,43 +363,62 @@ export function TodayView({
           })}
         </div>
 
-        {/* Week strip OR Full Month expandable grid */}
-        {calendarExpanded ? (
-          <div
-            key={`month-${viewMonth.year}-${viewMonth.monthIndex}`}
-            className="th-calendar-reveal grid grid-cols-7 gap-y-1"
-          >
-            {monthGrid.map((cell) => renderDayCell(cell.dateKey, cell.inCurrentMonth, true))}
+        {/* Smooth dual-accordion height transition between Week strip and Full Month */}
+        <div className="th-accordion" data-open={!calendarExpanded}>
+          <div className="th-accordion-inner">
+            <div
+              key={`week-${calendarWeek[0]}`}
+              className="th-calendar-reveal grid grid-cols-7 gap-1"
+            >
+              {calendarWeek.map((dayKey) => renderDayCell(dayKey, true, false))}
+            </div>
           </div>
-        ) : (
-          <div
-            key={`week-${calendarWeek[0]}`}
-            className="th-calendar-reveal grid grid-cols-7 gap-1"
-          >
-            {calendarWeek.map((dayKey) => renderDayCell(dayKey, true, false))}
-          </div>
-        )}
+        </div>
 
-        {/* Sleek daily completion bar */}
+        <div className="th-accordion" data-open={calendarExpanded}>
+          <div className="th-accordion-inner">
+            <div
+              key={`month-${viewMonth.year}-${viewMonth.monthIndex}`}
+              className="th-calendar-reveal grid grid-cols-7 gap-y-1 pt-0.5"
+            >
+              {monthGrid.map((cell) => renderDayCell(cell.dateKey, cell.inCurrentMonth, true))}
+            </div>
+          </div>
+        </div>
+
+        {/* Daily completion bar with celebratory emerald tick when 100% completed */}
         <div
           className="mt-4 flex items-center gap-3.5 border-t pt-4"
           style={{ borderColor: 'var(--th-border)' }}
         >
           <div className="th-surface-alt h-2 flex-1 overflow-hidden rounded-full">
             <div
-              className="h-full rounded-full transition-all duration-300"
+              className="h-full rounded-full transition-all duration-500 ease-out"
               style={{
                 width: `${progressPct}%`,
-                backgroundColor: 'var(--th-accent)',
+                backgroundColor: allCompleted ? '#10b981' : 'var(--th-accent)',
               }}
             />
           </div>
-          <span
-            className="font-mono-nums text-sm font-semibold"
-            style={{ color: 'var(--th-muted)' }}
-          >
-            {completedCount}/{scheduledHabits.length}
-          </span>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            {allCompleted && (
+              <span
+                aria-label="All habits completed"
+                className="th-check-pop inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs"
+              >
+                <Check className="h-3 w-3 stroke-[3.25]" />
+              </span>
+            )}
+            <span
+              className={`font-mono-nums text-sm font-semibold ${
+                allCompleted ? 'text-emerald-600 dark:text-emerald-400' : ''
+              }`}
+              style={!allCompleted ? { color: 'var(--th-muted)' } : undefined}
+            >
+              {completedCount}/{scheduledHabits.length}
+            </span>
+          </div>
         </div>
       </section>
 
@@ -397,14 +436,16 @@ export function TodayView({
           <p className="mt-1 text-sm" style={{ color: 'var(--th-muted)' }}>
             Add daily habits with checkboxes, digits (like weight), or text logs.
           </p>
-          <button
-            type="button"
-            onClick={onAddHabit}
-            className="th-btn-primary mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-medium"
-          >
-            <Plus className="h-4 w-4" />
-            Add habit
-          </button>
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={onAddHabit}
+              className="th-btn-primary mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-medium"
+            >
+              <Plus className="h-4 w-4" />
+              Add habit
+            </button>
+          )}
         </div>
       ) : (
         <div key={selectedDate} className="space-y-3">
@@ -433,6 +474,7 @@ export function TodayView({
                 selectedDate={selectedDate}
                 emojiStyle={emojiStyle}
                 staggerIndex={idx + 1}
+                isReadOnly={isReadOnly}
                 onSaveEntry={onSaveEntry}
                 onClearEntry={onClearEntry}
                 onEdit={() => onEditHabit(habit)}
@@ -453,6 +495,7 @@ interface HabitCardProps {
   selectedDate: string
   emojiStyle: EmojiStyle
   staggerIndex: number
+  isReadOnly: boolean
   onSaveEntry: (input: HabitEntryInput) => Promise<void> | void
   onClearEntry: (habitId: number, entryDate: string) => Promise<void> | void
   onEdit: () => void
@@ -466,6 +509,7 @@ function HabitCard({
   selectedDate,
   emojiStyle,
   staggerIndex,
+  isReadOnly,
   onSaveEntry,
   onClearEntry,
   onEdit,
@@ -486,6 +530,7 @@ function HabitCard({
         : ''
     )
     setTextDraft(entry?.text_value ?? '')
+    setEditingText(false)
   }, [entry?.numeric_value, entry?.text_value, selectedDate])
 
   const logged = isEntryLogged(habit, entry)
@@ -493,6 +538,7 @@ function HabitCard({
   const hasEmoji = Boolean(habit.emoji && habit.emoji.trim().length > 0)
 
   async function toggleCheckbox() {
+    if (isReadOnly) return
     setSaving(true)
     try {
       if (logged) {
@@ -510,6 +556,7 @@ function HabitCard({
   }
 
   async function saveNumber() {
+    if (isReadOnly) return
     const trimmed = numDraft.trim()
     setSaving(true)
     try {
@@ -531,6 +578,7 @@ function HabitCard({
   }
 
   async function saveText() {
+    if (isReadOnly) return
     const trimmed = textDraft.trim()
     setSaving(true)
     try {
@@ -566,7 +614,9 @@ function HabitCard({
 
   return (
     <div
-      className="th-card th-card-interactive th-card-enter group p-4"
+      className={`th-card th-card-enter group p-4 ${
+        isReadOnly ? 'opacity-90' : 'th-card-interactive'
+      }`}
       style={{ '--stagger': staggerIndex } as CSSProperties}
     >
       <div className="flex items-start gap-3.5">
@@ -574,12 +624,16 @@ function HabitCard({
         {habit.entry_type === 'checkbox' ? (
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || isReadOnly}
             onClick={toggleCheckbox}
-            aria-label={`Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`}
-            className={`th-press relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-              logged ? 'th-check-pop' : ''
-            } ${
+            aria-label={
+              isReadOnly
+                ? `${habit.name}: ${logged ? 'completed' : 'not completed'} (past day locked)`
+                : `Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`
+            }
+            className={`relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+              isReadOnly ? 'cursor-default' : 'th-press'
+            } ${logged ? 'th-check-pop' : ''} ${
               hasEmoji
                 ? 'border'
                 : logged
@@ -690,15 +744,17 @@ function HabitCard({
                   {habit.reminder_times.length > 1 ? ` +${habit.reminder_times.length - 1}` : ''}
                 </span>
               )}
-              <button
-                type="button"
-                onClick={onEdit}
-                aria-label={`Edit ${habit.name}`}
-                className="th-press rounded-full p-1.5 opacity-60 hover:opacity-100"
-                style={{ color: 'var(--th-muted)' }}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onClick={onEdit}
+                  aria-label={`Edit ${habit.name}`}
+                  className="th-press rounded-full p-1.5 opacity-60 hover:opacity-100"
+                  style={{ color: 'var(--th-muted)' }}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -718,41 +774,57 @@ function HabitCard({
             </div>
           )}
 
-          {/* Numeric entry control */}
+          {/* Numeric entry control (read-only on past days) */}
           {habit.entry_type === 'number' && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <div className="relative flex items-center">
-                <input
-                  type="number"
-                  step="any"
-                  inputMode="decimal"
-                  value={numDraft}
-                  onChange={(e) => setNumDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void saveNumber()
+              {isReadOnly ? (
+                <span
+                  className="th-surface-alt font-mono-nums inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium"
+                  style={{
+                    borderColor: 'var(--th-border)',
+                    color: logged ? 'var(--th-text)' : 'var(--th-muted)',
                   }}
-                  placeholder={previousNumeric !== null ? `${previousNumeric}` : '0'}
-                  className="th-input font-mono-nums w-36 py-2 pr-14 pl-3.5 text-sm font-medium"
-                />
-                {habit.unit && (
-                  <span
-                    className="pointer-events-none absolute right-3 text-xs font-medium"
-                    style={{ color: 'var(--th-muted)' }}
-                  >
-                    {habit.unit}
-                  </span>
-                )}
-              </div>
-
-              {(numericDirty || !logged) && (
-                <button
-                  type="button"
-                  disabled={saving || numDraft.trim() === ''}
-                  onClick={() => void saveNumber()}
-                  className="th-btn-primary rounded-full px-4 py-2 text-xs font-medium disabled:opacity-40"
                 >
-                  {saving ? '...' : 'Log'}
-                </button>
+                  {logged
+                    ? `${entry?.numeric_value}${habit.unit ? ` ${habit.unit}` : ''}`
+                    : 'Not logged'}
+                </span>
+              ) : (
+                <>
+                  <div className="relative flex items-center">
+                    <input
+                      type="number"
+                      step="any"
+                      inputMode="decimal"
+                      value={numDraft}
+                      onChange={(e) => setNumDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void saveNumber()
+                      }}
+                      placeholder={previousNumeric !== null ? `${previousNumeric}` : '0'}
+                      className="th-input font-mono-nums w-36 py-2 pr-14 pl-3.5 text-sm font-medium"
+                    />
+                    {habit.unit && (
+                      <span
+                        className="pointer-events-none absolute right-3 text-xs font-medium"
+                        style={{ color: 'var(--th-muted)' }}
+                      >
+                        {habit.unit}
+                      </span>
+                    )}
+                  </div>
+
+                  {(numericDirty || !logged) && (
+                    <button
+                      type="button"
+                      disabled={saving || numDraft.trim() === ''}
+                      onClick={() => void saveNumber()}
+                      className="th-btn-primary rounded-full px-4 py-2 text-xs font-medium disabled:opacity-40"
+                    >
+                      {saving ? '...' : 'Log'}
+                    </button>
+                  )}
+                </>
               )}
 
               {habit.target_value !== null && (
@@ -782,10 +854,20 @@ function HabitCard({
             </div>
           )}
 
-          {/* Text entry control */}
+          {/* Text entry control (read-only on past days) */}
           {habit.entry_type === 'text' && (
             <div className="mt-3">
-              {!editingText && logged ? (
+              {isReadOnly ? (
+                <div
+                  className="th-surface-alt w-full rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed"
+                  style={{
+                    borderColor: 'var(--th-border)',
+                    color: logged ? 'var(--th-text)' : 'var(--th-muted)',
+                  }}
+                >
+                  {logged ? entry?.text_value : 'No note logged'}
+                </div>
+              ) : !editingText && logged ? (
                 <button
                   type="button"
                   onClick={() => setEditingText(true)}

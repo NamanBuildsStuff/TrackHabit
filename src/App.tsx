@@ -330,6 +330,8 @@ export function App() {
   }
 
   async function handleSaveEntry(input: HabitEntryInput) {
+    // Only allow logging/updating entries for today (past days are read-only)
+    if (input.entry_date !== getTodayKey()) return
     setSyncError(null)
     if (isCloud) {
       const saved = await upsertCloudEntry(input)
@@ -366,6 +368,8 @@ export function App() {
   }
 
   async function handleClearEntry(habitId: number, entryDate: string) {
+    // Only allow modifying entries for today (past days are read-only)
+    if (entryDate !== getTodayKey()) return
     setSyncError(null)
     if (isCloud) {
       await deleteCloudEntry(habitId, entryDate)
