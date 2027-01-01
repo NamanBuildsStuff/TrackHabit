@@ -16,6 +16,9 @@
     --th-muted: #78716c;
     --th-accent: #1c1917;
     --th-accent-fg: #fafafa;
+    --th-ring: #10b981;
+    --th-ring-fg: #ffffff;
+    --th-ring-track: rgba(16, 185, 129, 0.16);
     --th-radius-card: 1.125rem;
     --th-radius-control: 0.75rem;
     --th-aura-1: #6ee7b7;
@@ -399,6 +402,10 @@
 
 .th-week-row-inner {
   overflow: hidden;
+}
+
+.th-ring-arc {
+  transition: stroke-dashoffset 480ms var(--th-ease-spring), stroke 220ms ease;
 }
 
 .emoji-grayscale {

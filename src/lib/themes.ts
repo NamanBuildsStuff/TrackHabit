@@ -231,6 +231,9 @@ export function applyThemeToDocument(uiConfig: UiConfig, systemPrefersDark: bool
   const accentFg = getContrastForeground(palette.accent)
   const radius = RADIUS_TOKENS[uiConfig.radius] ?? RADIUS_TOKENS.soft
   const [aura1, aura2, aura3] = deriveAuroraColors(palette.accent, dark)
+  const [ar, ag, ab] = hexToRgb(palette.accent)
+  const [, accentSat] = rgbToHsl(ar, ag, ab)
+  const ringColor = accentSat < 0.14 ? '#10b981' : palette.accent
 
   root.style.setProperty('--th-bg', palette.bg)
   root.style.setProperty('--th-surface', palette.surface)
@@ -241,6 +244,9 @@ export function applyThemeToDocument(uiConfig: UiConfig, systemPrefersDark: bool
   root.style.setProperty('--th-muted', muted)
   root.style.setProperty('--th-accent', palette.accent)
   root.style.setProperty('--th-accent-fg', accentFg)
+  root.style.setProperty('--th-ring', ringColor)
+  root.style.setProperty('--th-ring-fg', getContrastForeground(ringColor))
+  root.style.setProperty('--th-ring-track', dark ? `${ringColor}2e` : `${ringColor}26`)
   root.style.setProperty('--th-radius-card', radius.card)
   root.style.setProperty('--th-radius-control', radius.control)
   root.style.setProperty('--th-aura-1', aura1)

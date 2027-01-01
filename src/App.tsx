@@ -4,10 +4,7 @@ import {
   BarChart3,
   Bell,
   CalendarCheck2,
-  Cloud,
-  CloudOff,
   ListTodo,
-  Plus,
   Settings,
   X,
 } from 'lucide-react'
@@ -461,29 +458,25 @@ export function App() {
     )
   }
 
-  const navItems: Array<{ id: ActiveTab; label: string; icon: typeof CalendarCheck2 }> = [
+  const navItems: Array<{ id: Exclude<ActiveTab, 'settings'>; label: string; icon: typeof CalendarCheck2 }> = [
     { id: 'today', label: 'Today', icon: CalendarCheck2 },
     { id: 'graphs', label: 'Graphs', icon: BarChart3 },
     { id: 'habits', label: 'Habits', icon: ListTodo },
-    { id: 'settings', label: 'Settings', icon: Settings },
   ]
 
   const effectiveDisplayName =
     prefs.display_name.trim() || deriveFallbackName(session)
 
+  const activeNavIndex = navItems.findIndex((i) => i.id === tab)
+
   return (
     <div className="relative min-h-dvh pb-32 sm:pb-12">
       <AmbientBackground enabled={prefs.ui_config.ambientGradient} />
 
-      {/* Top Bar */}
-      <header
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
-        style={{
-          backgroundColor: 'color-mix(in srgb, var(--th-bg) 72%, transparent)',
-          borderColor: 'var(--th-border)',
-        }}
-      >
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3 sm:px-6">
+      {/* Transparent Floating Top Bar (individual pill & circle islands over the aurora) */}
+      <header className="relative z-30 pt-3 pb-1 sm:sticky sm:top-0 sm:pt-4">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Top-left floating BrandLogo */}
           <button
             type="button"
             onClick={() => setTab('today')}
@@ -493,72 +486,70 @@ export function App() {
             <BrandLogo />
           </button>
 
-          {/* Desktop Navigation (Rounded Pill Island) */}
+          {/* Desktop Center Floating Pill Navigation Island */}
           <nav
-            className="hidden items-center gap-1 rounded-full border p-1 shadow-xs sm:flex"
-            style={{
-              backgroundColor: 'color-mix(in srgb, var(--th-surface) 84%, transparent)',
-              borderColor: 'var(--th-border)',
-            }}
+            aria-label="Primary navigation"
+            className="th-floating-island hidden items-center rounded-full p-1 sm:flex"
           >
-            {navItems.map((item) => {
-              const Icon = item.icon
-              const active = tab === item.id
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className="th-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
-                  style={
-                    active
-                      ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
-                      : { color: 'var(--th-muted)' }
-                  }
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {item.label}
-                </button>
-              )
-            })}
+            <div className="relative grid grid-cols-3">
+              {activeNavIndex >= 0 && (
+                <span
+                  aria-hidden="true"
+                  className="th-island-active-pill pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-full"
+                  style={{
+                    transform: `translateX(${activeNavIndex * 100}%)`,
+                  }}
+                />
+              )}
+              {navItems.map((item) => {
+                const Icon = item.icon
+                const active = tab === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setTab(item.id)}
+                    className="th-press relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-medium"
+                    style={{ color: active ? 'var(--th-text)' : 'var(--th-muted)' }}
+                  >
+                    <Icon className={`h-3.5 w-3.5 ${active ? 'stroke-[2.25]' : 'stroke-[1.85]'}`} />
+                    {item.label}
+                  </button>
+                )
+              })}
+            </div>
           </nav>
 
-          {/* Right controls */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => (isCloud ? setTab('settings') : setShowAuthModal(true))}
-              title={isCloud ? 'Synced to Supabase Cloud' : 'Local mode — click to sign in'}
-              className={`th-press inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
-                isCloud ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300' : ''
+          {/* Top-right rounded Settings cog island */}
+          <button
+            type="button"
+            onClick={() => setTab(tab === 'settings' ? 'today' : 'settings')}
+            aria-label="Settings"
+            title="Settings & cloud sync"
+            className="th-floating-island th-press relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
+            style={
+              tab === 'settings'
+                ? {
+                    backgroundColor: 'var(--th-accent)',
+                    color: 'var(--th-accent-fg)',
+                    borderColor: 'var(--th-accent)',
+                  }
+                : { color: 'var(--th-text)' }
+            }
+          >
+            <Settings
+              className={`h-5 w-5 transition-transform duration-300 ${
+                tab === 'settings' ? 'rotate-45 stroke-[2.2]' : 'stroke-[1.85]'
               }`}
-              style={
-                !isCloud
-                  ? {
-                      backgroundColor: 'color-mix(in srgb, var(--th-surface) 85%, transparent)',
-                      borderColor: 'var(--th-border)',
-                      color: 'var(--th-muted)',
-                    }
-                  : undefined
-              }
-            >
-              {isCloud ? <Cloud className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}
-              <span className="hidden xs:inline">{isCloud ? 'Synced' : 'Local'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setEditingHabit(null)
-                setHabitModalOpen(true)
-              }}
-              aria-label="Add habit"
-              className="th-btn-primary inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-medium"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Add</span>
-            </button>
-          </div>
+            />
+            {isCloud && tab !== 'settings' && (
+              <span
+                title="Synced to Supabase Cloud"
+                className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500 ring-2"
+                style={{ boxShadow: '0 0 0 2px var(--th-surface)' }}
+              />
+            )}
+          </button>
         </div>
       </header>
 
@@ -682,7 +673,6 @@ export function App() {
                   setEditingHabit(habit)
                   setHabitModalOpen(true)
                 }}
-                onOpenProfile={() => setTab('settings')}
               />
             )}
 
@@ -738,21 +728,23 @@ export function App() {
         )}
       </main>
 
-      {/* Mobile Floating Pill Island Navigation */}
+      {/* Mobile Floating Pill Island Navigation (3 clean tabs; Settings is top-left cog) */}
       <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-2 z-30 px-4 sm:hidden">
         <nav
           aria-label="Primary navigation"
-          className="th-floating-island pointer-events-auto relative mx-auto max-w-[360px] rounded-full p-1.5"
+          className="th-floating-island pointer-events-auto relative mx-auto max-w-[300px] rounded-full p-1.5"
         >
-          <div className="relative grid grid-cols-4">
+          <div className="relative grid grid-cols-3">
             {/* Smoothly gliding rounded active pill */}
-            <span
-              aria-hidden="true"
-              className="th-island-active-pill pointer-events-none absolute inset-y-0 left-0 w-1/4 rounded-full"
-              style={{
-                transform: `translateX(${Math.max(0, navItems.findIndex((i) => i.id === tab)) * 100}%)`,
-              }}
-            />
+            {activeNavIndex >= 0 && (
+              <span
+                aria-hidden="true"
+                className="th-island-active-pill pointer-events-none absolute inset-y-0 left-0 w-1/3 rounded-full"
+                style={{
+                  transform: `translateX(${activeNavIndex * 100}%)`,
+                }}
+              />
+            )}
 
             {navItems.map((item) => {
               const Icon = item.icon

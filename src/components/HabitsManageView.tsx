@@ -67,23 +67,13 @@ export function HabitsManageView({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
-            Manage Habits
-          </h2>
-          <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
-            Customize emojis, entry types, reminder times, schedules, and targets
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="th-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          New habit
-        </button>
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
+          Manage Habits
+        </h2>
+        <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
+          Customize emojis, entry types, reminder times, schedules, and targets
+        </p>
       </div>
 
       {active.length === 0 ? (
@@ -94,6 +84,14 @@ export function HabitsManageView({
           <p className="mt-1 text-xs" style={{ color: 'var(--th-muted)' }}>
             Create your first habit to begin tracking.
           </p>
+          <button
+            type="button"
+            onClick={onAdd}
+            className="th-btn-primary mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-medium"
+          >
+            <Plus className="h-4 w-4" />
+            Add new habit
+          </button>
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -183,6 +181,16 @@ export function HabitsManageView({
               </div>
             )
           })}
+
+          <button
+            type="button"
+            onClick={onAdd}
+            className="th-card th-card-interactive th-press flex w-full items-center justify-center gap-2 border-dashed py-3.5 text-sm font-medium"
+            style={{ color: 'var(--th-muted)' }}
+          >
+            <Plus className="h-4 w-4" />
+            Add new habit
+          </button>
         </div>
       )}
 

@@ -11,7 +11,6 @@ import {
   Pencil,
   Plus,
   Type,
-  User,
 } from 'lucide-react'
 import {
   addDays,
@@ -43,10 +42,11 @@ interface TodayViewProps {
   onClearEntry: (habitId: number, entryDate: string) => Promise<void> | void
   onAddHabit: () => void
   onEditHabit: (habit: Habit) => void
-  onOpenProfile: () => void
 }
 
-const WEEKDAY_LABELS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const
+const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
+const RING_RADIUS = 15.5
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
 
 export function TodayView({
   habits,
@@ -59,7 +59,6 @@ export function TodayView({
   onClearEntry,
   onAddHabit,
   onEditHabit,
-  onOpenProfile,
 }: TodayViewProps) {
   const today = getTodayKey()
   const todayDate = useMemo(() => parseDateKey(today), [today])
@@ -170,7 +169,6 @@ export function TodayView({
   function renderDayCell(dayKey: string, inCurrentMonth = true, rowOpen = true) {
     const d = parseDateKey(dayKey)
     const isSelected = dayKey === selectedDate
-    const isToday = dayKey === today
     const isFuture = dayKey > today
 
     const dayScheduled = habits.filter((h) => isHabitScheduledForDate(h, dayKey))
@@ -178,9 +176,9 @@ export function TodayView({
       isEntryLogged(h, entryLookup.get(`${h.id}:${dayKey}`))
     ).length
 
-    const dayAllDone = dayScheduled.length > 0 && dayDone === dayScheduled.length
-    const greenPips = Math.min(dayDone, 4)
-    const showMissedPip = !isFuture && !isToday && dayScheduled.length > 0 && dayDone === 0
+    const ratio = !isFuture && dayScheduled.length > 0 ? Math.min(1, dayDone / dayScheduled.length) : 0
+    const dayAllDone = !isFuture && dayScheduled.length > 0 && dayDone === dayScheduled.length
+    const dashOffset = RING_CIRCUMFERENCE * (1 - ratio)
     const dimOutOfMonth = calendarExpanded && !inCurrentMonth
 
     return (
@@ -191,56 +189,67 @@ export function TodayView({
         tabIndex={rowOpen && !isFuture ? 0 : -1}
         onClick={() => onSelectDate(dayKey)}
         className={`group flex flex-col items-center py-1.5 transition-opacity duration-200 disabled:cursor-default ${
-          isFuture ? 'opacity-30' : dimOutOfMonth ? 'opacity-40' : 'opacity-100'
+          isFuture ? 'opacity-30' : dimOutOfMonth ? 'opacity-35' : 'opacity-100'
         }`}
       >
-        <span
-          className={`font-mono-nums flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-semibold transition-colors duration-200 sm:text-base ${
-            isSelected
-              ? 'shadow-xs'
-              : isToday
-                ? 'ring-1.5 ring-inset'
-                : 'group-hover:bg-black/5 dark:group-hover:bg-white/8'
-          }`}
-          style={
-            isSelected
-              ? {
-                  backgroundColor: 'var(--th-accent)',
-                  color: 'var(--th-accent-fg)',
-                }
-              : isToday
+        {/* Activity Ring + Date Number inside/paired cleanly like Fitness rings */}
+        <div className="relative flex h-11 w-11 items-center justify-center">
+          <svg
+            viewBox="0 0 40 40"
+            className="h-11 w-11 -rotate-90"
+            aria-hidden="true"
+          >
+            {/* Ring track */}
+            <circle
+              cx="20"
+              cy="20"
+              r={RING_RADIUS}
+              fill="none"
+              stroke="var(--th-ring-track)"
+              strokeWidth="4.5"
+            />
+            {/* Progress arc */}
+            {ratio > 0 && (
+              <circle
+                cx="20"
+                cy="20"
+                r={RING_RADIUS}
+                fill="none"
+                stroke={dayAllDone ? '#10b981' : 'var(--th-ring)'}
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeDasharray={RING_CIRCUMFERENCE}
+                strokeDashoffset={dashOffset}
+                className="th-ring-arc"
+              />
+            )}
+          </svg>
+
+          {/* Subtle center date or selection indicator */}
+          <span
+            className={`font-mono-nums absolute flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-semibold transition-colors duration-200 ${
+              isSelected ? 'shadow-xs' : 'group-hover:opacity-100'
+            }`}
+            style={
+              isSelected
                 ? {
-                    color: 'var(--th-text)',
-                    borderColor: 'var(--th-border-strong)',
+                    backgroundColor: 'var(--th-accent)',
+                    color: 'var(--th-accent-fg)',
                   }
                 : { color: 'var(--th-text)' }
-          }
-        >
-          {d.getDate()}
-        </span>
+            }
+          >
+            {d.getDate()}
+          </span>
 
-        {/* Activity indicator: crisp emerald tick when 100% done, rounded-square pips when partial */}
-        <div className="mt-1.5 flex h-3.5 items-center justify-center gap-0.5">
-          {dayAllDone ? (
+          {/* Crisp green completion dot at top-right when 100% done (Apple Fitness style) */}
+          {dayAllDone && (
             <span
               title="All habits completed"
-              className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 text-white"
-            >
-              <Check className="h-2.5 w-2.5 stroke-[3.5]" />
-            </span>
-          ) : greenPips > 0 ? (
-            Array.from({ length: greenPips }).map((_, pipIdx) => (
-              <span
-                key={pipIdx}
-                className="h-[6px] w-[6px] rounded-[2.5px] bg-emerald-500"
-              />
-            ))
-          ) : showMissedPip ? (
-            <span
-              className="h-[6px] w-[6px] rounded-[2.5px] opacity-40"
-              style={{ backgroundColor: 'var(--th-muted)' }}
+              className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2"
+              style={{ boxShadow: '0 0 0 1.5px var(--th-surface)' }}
             />
-          ) : null}
+          )}
         </div>
       </button>
     )
@@ -249,45 +258,28 @@ export function TodayView({
   return (
     <div className="space-y-6">
       {/* Minimalistic Editorial Greeting Header */}
-      <section className="flex items-start justify-between gap-4 pt-1">
-        <div>
-          <h1
-            className="text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] sm:text-[34px]"
-            style={{ color: 'var(--th-text)' }}
-          >
-            <span className="block font-normal opacity-80">{greetingLine}</span>
-            <span className="block">{resolvedName}</span>
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium" style={{ color: 'var(--th-muted)' }}>
-              {formatFullDate(selectedDate)}
-            </p>
-            {isReadOnly && (
-              <span
-                className="th-surface-alt inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-                style={{ color: 'var(--th-muted)' }}
-              >
-                <Lock className="h-3 w-3" />
-                View only
-              </span>
-            )}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={onOpenProfile}
-          title="Personalize name, theme & settings"
-          aria-label="Personalize profile and theme"
-          className="th-press mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border backdrop-blur-md"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--th-surface) 84%, transparent)',
-            borderColor: 'var(--th-border)',
-            color: 'var(--th-text)',
-          }}
+      <section className="pt-1">
+        <h1
+          className="text-[30px] leading-[1.12] font-semibold tracking-[-0.03em] sm:text-[34px]"
+          style={{ color: 'var(--th-text)' }}
         >
-          <User className="h-5 w-5 stroke-[1.8]" />
-        </button>
+          <span className="block font-normal opacity-80">{greetingLine}</span>
+          <span className="block">{resolvedName}</span>
+        </h1>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium" style={{ color: 'var(--th-muted)' }}>
+            {formatFullDate(selectedDate)}
+          </p>
+          {isReadOnly && (
+            <span
+              className="th-surface-alt inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+              style={{ color: 'var(--th-muted)' }}
+            >
+              <Lock className="h-3 w-3" />
+              View only
+            </span>
+          )}
+        </div>
       </section>
 
       {/* Expandable Mon–Sun Calendar Card */}
@@ -354,23 +346,30 @@ export function TodayView({
           </div>
         </div>
 
-        {/* MON – SUN uppercase weekday header */}
-        <div className="mb-1.5 grid grid-cols-7 gap-1 text-center">
-          {WEEKDAY_LABELS.map((label, idx) => {
+        {/* M T W T F S S weekday header (selected day highlighted in circular pill like Activity Rings) */}
+        <div className="mb-1.5 grid grid-cols-7 gap-x-1 text-center">
+          {WEEKDAY_LETTERS.map((letter, idx) => {
             const selectedDayOfWeek = parseDateKey(selectedDate).getDay()
             const selectedMonIdx = selectedDayOfWeek === 0 ? 6 : selectedDayOfWeek - 1
             const isSelectedCol = !calendarExpanded && idx === selectedMonIdx
             return (
-              <span
-                key={label}
-                className="text-xs font-semibold tracking-[0.06em] uppercase"
-                style={{
-                  color: isSelectedCol ? 'var(--th-text)' : 'var(--th-muted)',
-                  opacity: isSelectedCol ? 1 : 0.82,
-                }}
-              >
-                {label}
-              </span>
+              <div key={`${letter}-${idx}`} className="flex justify-center">
+                <span
+                  className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-200 ${
+                    isSelectedCol ? 'shadow-xs' : ''
+                  }`}
+                  style={
+                    isSelectedCol
+                      ? {
+                          backgroundColor: 'var(--th-ring)',
+                          color: 'var(--th-ring-fg)',
+                        }
+                      : { color: 'var(--th-muted)' }
+                  }
+                >
+                  {letter}
+                </span>
+              </div>
             )
           })}
         </div>
@@ -491,6 +490,19 @@ export function TodayView({
               />
             )
           })}
+
+          {/* Add Habit button cleanly at the bottom of the habits group */}
+          {!isReadOnly && (
+            <button
+              type="button"
+              onClick={onAddHabit}
+              className="th-card th-card-interactive th-press flex w-full items-center justify-center gap-2 border-dashed py-3.5 text-sm font-medium"
+              style={{ color: 'var(--th-muted)' }}
+            >
+              <Plus className="h-4 w-4" />
+              Add new habit
+            </button>
+          )}
         </div>
       )}
     </div>
