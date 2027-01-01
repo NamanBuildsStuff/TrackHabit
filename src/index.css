@@ -382,22 +382,22 @@
   animation: thCalendarReveal 280ms var(--th-ease-spring) both;
 }
 
-/* Buttery CSS-grid height accordion for calendar expand/collapse */
-.th-accordion {
+/* Buttery CSS-grid height accordion for calendar week rows */
+.th-week-row {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   transition:
-    grid-template-rows 380ms var(--th-ease-spring),
-    opacity 260ms ease;
+    grid-template-rows 320ms var(--th-ease-spring),
+    opacity 220ms ease;
 }
 
-.th-accordion[data-open="true"] {
+.th-week-row[data-open="true"] {
   grid-template-rows: 1fr;
   opacity: 1;
 }
 
-.th-accordion-inner {
+.th-week-row-inner {
   overflow: hidden;
 }
 
@@ -443,7 +443,7 @@
   .th-btn-primary,
   .th-btn-secondary,
   .th-press,
-  .th-accordion {
+  .th-week-row {
     transition: none !important;
     transform: none !important;
   }

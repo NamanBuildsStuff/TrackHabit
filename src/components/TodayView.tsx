@@ -77,10 +77,31 @@ export function TodayView({
   }, [selectedDate])
 
   const calendarWeek = useMemo(() => getCalendarWeek(selectedDate), [selectedDate])
-  const monthGrid = useMemo(
-    () => getMonthCalendarGrid(viewMonth.year, viewMonth.monthIndex),
-    [viewMonth.year, viewMonth.monthIndex]
-  )
+  const monthWeeks = useMemo(() => {
+    const cells = getMonthCalendarGrid(viewMonth.year, viewMonth.monthIndex)
+    const weeks: Array<typeof cells> = []
+    for (let i = 0; i < cells.length; i += 7) {
+      weeks.push(cells.slice(i, i + 7))
+    }
+    return weeks
+  }, [viewMonth.year, viewMonth.monthIndex])
+
+  const activeWeekIndex = useMemo(() => {
+    const idx = monthWeeks.findIndex((row) => row.some((c) => c.dateKey === selectedDate))
+    return idx >= 0 ? idx : 0
+  }, [monthWeeks, selectedDate])
+
+  function toggleCalendarExpanded() {
+    setCalendarExpanded((prev) => {
+      const next = !prev
+      if (!next) {
+        // Snap month back to selectedDate's month when collapsing
+        const d = parseDateKey(selectedDate)
+        setViewMonth({ year: d.getFullYear(), monthIndex: d.getMonth() })
+      }
+      return next
+    })
+  }
 
   const scheduledHabits = useMemo(() => {
     return habits
@@ -146,7 +167,7 @@ export function TodayView({
     }
   }
 
-  function renderDayCell(dayKey: string, inCurrentMonth = true, compact = false) {
+  function renderDayCell(dayKey: string, inCurrentMonth = true, rowOpen = true) {
     const d = parseDateKey(dayKey)
     const isSelected = dayKey === selectedDate
     const isToday = dayKey === today
@@ -160,31 +181,26 @@ export function TodayView({
     const dayAllDone = dayScheduled.length > 0 && dayDone === dayScheduled.length
     const greenPips = Math.min(dayDone, 4)
     const showMissedPip = !isFuture && !isToday && dayScheduled.length > 0 && dayDone === 0
+    const dimOutOfMonth = calendarExpanded && !inCurrentMonth
 
     return (
       <button
         key={dayKey}
         type="button"
-        disabled={isFuture}
-        onClick={() => {
-          onSelectDate(dayKey)
-          if (calendarExpanded && dayKey === selectedDate) {
-            setCalendarExpanded(false)
-          }
-        }}
-        className={`group flex flex-col items-center rounded-2xl transition disabled:cursor-default ${
-          compact ? 'py-1' : 'py-1.5'
-        } ${isFuture ? 'opacity-30' : inCurrentMonth ? '' : 'opacity-40'}`}
+        disabled={isFuture || !rowOpen}
+        tabIndex={rowOpen && !isFuture ? 0 : -1}
+        onClick={() => onSelectDate(dayKey)}
+        className={`group flex flex-col items-center py-1.5 transition-opacity duration-200 disabled:cursor-default ${
+          isFuture ? 'opacity-30' : dimOutOfMonth ? 'opacity-40' : 'opacity-100'
+        }`}
       >
         <span
-          className={`font-mono-nums flex items-center justify-center rounded-full font-semibold transition-all duration-200 ${
-            compact ? 'h-9 w-9 text-[15px]' : 'h-10 w-10 text-base'
-          } ${
+          className={`font-mono-nums flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-semibold transition-colors duration-200 sm:text-base ${
             isSelected
-              ? 'th-check-pop shadow-xs'
+              ? 'shadow-xs'
               : isToday
-                ? 'ring-1.5 ring-inset group-hover:scale-105'
-                : 'group-hover:scale-105 group-hover:bg-black/5 dark:group-hover:bg-white/8'
+                ? 'ring-1.5 ring-inset'
+                : 'group-hover:bg-black/5 dark:group-hover:bg-white/8'
           }`}
           style={
             isSelected
@@ -208,7 +224,7 @@ export function TodayView({
           {dayAllDone ? (
             <span
               title="All habits completed"
-              className="th-check-pop flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs"
+              className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-emerald-500 text-white"
             >
               <Check className="h-2.5 w-2.5 stroke-[3.5]" />
             </span>
@@ -216,16 +232,12 @@ export function TodayView({
             Array.from({ length: greenPips }).map((_, pipIdx) => (
               <span
                 key={pipIdx}
-                className={`${
-                  compact ? 'h-1.5 w-1.5' : 'h-[7px] w-[7px]'
-                } rounded-[3px] bg-emerald-500 shadow-[inset_0_-1px_0_rgba(0,0,0,0.18)]`}
+                className="h-[6px] w-[6px] rounded-[2.5px] bg-emerald-500"
               />
             ))
           ) : showMissedPip ? (
             <span
-              className={`${
-                compact ? 'h-1.5 w-1.5' : 'h-[7px] w-[7px]'
-              } rounded-[3px] opacity-45`}
+              className="h-[6px] w-[6px] rounded-[2.5px] opacity-40"
               style={{ backgroundColor: 'var(--th-muted)' }}
             />
           ) : null}
@@ -288,7 +300,7 @@ export function TodayView({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setCalendarExpanded((v) => !v)}
+              onClick={toggleCalendarExpanded}
               aria-expanded={calendarExpanded}
               aria-label={calendarExpanded ? 'Collapse month calendar' : 'Expand full month calendar'}
               className="th-press -ml-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-base font-semibold tracking-tight sm:text-lg"
@@ -363,27 +375,25 @@ export function TodayView({
           })}
         </div>
 
-        {/* Smooth dual-accordion height transition between Week strip and Full Month */}
-        <div className="th-accordion" data-open={!calendarExpanded}>
-          <div className="th-accordion-inner">
-            <div
-              key={`week-${calendarWeek[0]}`}
-              className="th-calendar-reveal grid grid-cols-7 gap-1"
-            >
-              {calendarWeek.map((dayKey) => renderDayCell(dayKey, true, false))}
-            </div>
-          </div>
-        </div>
-
-        <div className="th-accordion" data-open={calendarExpanded}>
-          <div className="th-accordion-inner">
-            <div
-              key={`month-${viewMonth.year}-${viewMonth.monthIndex}`}
-              className="th-calendar-reveal grid grid-cols-7 gap-y-1 pt-0.5"
-            >
-              {monthGrid.map((cell) => renderDayCell(cell.dateKey, cell.inCurrentMonth, true))}
-            </div>
-          </div>
+        {/* Unified Mon–Sun calendar: active week stays locked in place while sibling weeks glide open/closed */}
+        <div>
+          {monthWeeks.map((weekRow, rowIdx) => {
+            const isRowOpen = calendarExpanded || rowIdx === activeWeekIndex
+            return (
+              <div
+                key={weekRow[0].dateKey}
+                className="th-week-row"
+                data-open={isRowOpen}
+                aria-hidden={!isRowOpen}
+              >
+                <div className="th-week-row-inner">
+                  <div className="grid grid-cols-7 gap-x-1">
+                    {weekRow.map((cell) => renderDayCell(cell.dateKey, cell.inCurrentMonth, isRowOpen))}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
         </div>
 
         {/* Daily completion bar with celebratory emerald tick when 100% completed */}
@@ -448,7 +458,7 @@ export function TodayView({
           )}
         </div>
       ) : (
-        <div key={selectedDate} className="space-y-3">
+        <div className="space-y-3">
           {scheduledHabits.map((habit, idx) => {
             const entry = entryByHabit.get(habit.id)
             const streak = calculateStreak(habit, entries, selectedDate)
@@ -466,7 +476,7 @@ export function TodayView({
 
             return (
               <HabitCard
-                key={`${habit.id}-${selectedDate}`}
+                key={habit.id}
                 habit={habit}
                 entry={entry}
                 streak={streak.current}
@@ -522,6 +532,7 @@ function HabitCard({
   const [textDraft, setTextDraft] = useState(entry?.text_value ?? '')
   const [editingText, setEditingText] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [justChecked, setJustChecked] = useState(false)
 
   useEffect(() => {
     setNumDraft(
@@ -544,6 +555,8 @@ function HabitCard({
       if (logged) {
         await onClearEntry(habit.id, selectedDate)
       } else {
+        setJustChecked(true)
+        window.setTimeout(() => setJustChecked(false), 320)
         await onSaveEntry({
           habit_id: habit.id,
           entry_date: selectedDate,
@@ -633,7 +646,7 @@ function HabitCard({
             }
             className={`relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
               isReadOnly ? 'cursor-default' : 'th-press'
-            } ${logged ? 'th-check-pop' : ''} ${
+            } ${justChecked ? 'th-check-pop' : ''} ${
               hasEmoji
                 ? 'border'
                 : logged
