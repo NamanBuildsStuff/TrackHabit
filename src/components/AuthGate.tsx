@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { Cloud, Lock, Mail, Sparkles } from 'lucide-react'
+import { ArrowLeft, Cloud, KeyRound, Lock, Mail, Sparkles } from 'lucide-react'
 import { BrandLogo } from './BrandLogo'
+import { LegalModal } from './LegalModal'
 import { supabase } from '../lib/supabase'
 
 interface AuthGateProps {
@@ -9,13 +10,65 @@ interface AuthGateProps {
   isModal?: boolean
 }
 
+function GoogleMark() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.64z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.96-1.07 7.95-2.91l-3.87-3a7.17 7.17 0 0 1-10.68-3.76H1.41v3.09A12 12 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.4 14.33a7.2 7.2 0 0 1 0-4.66V6.58H1.41a12 12 0 0 0 0 10.84l3.99-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.23 0 12 0 7.31 0 3.25 2.69 1.41 6.58l3.99 3.09A7.16 7.16 0 0 1 12 4.75z"
+      />
+    </svg>
+  )
+}
+
 export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGateProps) {
-  const [mode, setMode] = useState<'signin' | 'signup' | 'magic'>('signin')
+  const [mode, setMode] = useState<'signin' | 'signup' | 'magic' | 'reset'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null)
+
+  const redirectUrl = window.location.origin + window.location.pathname
+
+  async function handleGoogleSignIn() {
+    setError(null)
+    setNotice(null)
+    setGoogleLoading(true)
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectUrl,
+          queryParams: {
+            prompt: 'select_account',
+          },
+        },
+      })
+      if (oauthError) throw oauthError
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Google sign-in is not enabled yet. Enable Google provider in Supabase Auth settings.'
+      )
+      setGoogleLoading(false)
+    }
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -25,11 +78,17 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
 
     try {
       const cleanEmail = email.trim()
-      if (mode === 'magic') {
+      if (mode === 'reset') {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo: redirectUrl,
+        })
+        if (resetError) throw resetError
+        setNotice('Password reset link sent! Open the link in your email to choose a new password.')
+      } else if (mode === 'magic') {
         const { error: otpError } = await supabase.auth.signInWithOtp({
           email: cleanEmail,
           options: {
-            emailRedirectTo: window.location.origin + window.location.pathname,
+            emailRedirectTo: redirectUrl,
           },
         })
         if (otpError) throw otpError
@@ -39,7 +98,7 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
           email: cleanEmail,
           password,
           options: {
-            emailRedirectTo: window.location.origin + window.location.pathname,
+            emailRedirectTo: redirectUrl,
           },
         })
         if (signUpError) throw signUpError
@@ -65,7 +124,7 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
 
   const card = (
     <div className="th-card w-full max-w-sm p-6 shadow-sm">
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-5 flex items-center justify-between">
         <div>
           <BrandLogo />
           <p className="mt-1.5 text-xs" style={{ color: 'var(--th-muted)' }}>
@@ -84,37 +143,84 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
         )}
       </div>
 
-      <div className="th-surface-alt mb-5 grid grid-cols-3 rounded-xl p-1 text-xs font-medium">
-        {(
-          [
-            ['signin', 'Sign in'],
-            ['signup', 'Create'],
-            ['magic', 'Magic link'],
-          ] as const
-        ).map(([key, label]) => (
+      {mode !== 'reset' && (
+        <>
+          {/* Google OAuth Button */}
           <button
-            key={key}
+            type="button"
+            disabled={googleLoading || loading}
+            onClick={() => void handleGoogleSignIn()}
+            className="th-btn-secondary flex w-full items-center justify-center gap-2.5 py-2.5 text-sm font-medium disabled:opacity-60"
+          >
+            <GoogleMark />
+            {googleLoading ? 'Redirecting to Google...' : 'Continue with Google'}
+          </button>
+
+          <div className="my-4 flex items-center gap-3">
+            <span className="h-px flex-1" style={{ backgroundColor: 'var(--th-border)' }} />
+            <span className="text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+              or with email
+            </span>
+            <span className="h-px flex-1" style={{ backgroundColor: 'var(--th-border)' }} />
+          </div>
+
+          <div className="th-surface-alt mb-4 grid grid-cols-3 rounded-xl p-1 text-xs font-medium">
+            {(
+              [
+                ['signin', 'Sign in'],
+                ['signup', 'Create'],
+                ['magic', 'Magic link'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setMode(key)
+                  setError(null)
+                  setNotice(null)
+                }}
+                className="rounded-lg py-1.5 transition"
+                style={
+                  mode === key
+                    ? {
+                        backgroundColor: 'var(--th-surface)',
+                        color: 'var(--th-text)',
+                        boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
+                      }
+                    : { color: 'var(--th-muted)' }
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {mode === 'reset' && (
+        <div className="mb-4">
+          <button
             type="button"
             onClick={() => {
-              setMode(key)
+              setMode('signin')
               setError(null)
               setNotice(null)
             }}
-            className="rounded-lg py-1.5 transition"
-            style={
-              mode === key
-                ? {
-                    backgroundColor: 'var(--th-surface)',
-                    color: 'var(--th-text)',
-                    boxShadow: '0 1px 2px rgba(0,0,0,0.08)',
-                  }
-                : { color: 'var(--th-muted)' }
-            }
+            className="mb-2 inline-flex items-center gap-1 text-xs font-medium"
+            style={{ color: 'var(--th-muted)' }}
           >
-            {label}
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to sign in
           </button>
-        ))}
-      </div>
+          <h2 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
+            Reset your password
+          </h2>
+          <p className="mt-0.5 text-xs" style={{ color: 'var(--th-muted)' }}>
+            Enter your email and we&apos;ll send a link to choose a new password.
+          </p>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
@@ -138,14 +244,27 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
           </div>
         </div>
 
-        {mode !== 'magic' && (
+        {(mode === 'signin' || mode === 'signup') && (
           <div>
-            <label
-              className="mb-1.5 block text-xs font-medium"
-              style={{ color: 'var(--th-muted)' }}
-            >
-              Password
-            </label>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="text-xs font-medium" style={{ color: 'var(--th-muted)' }}>
+                Password
+              </label>
+              {mode === 'signin' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('reset')
+                    setError(null)
+                    setNotice(null)
+                  }}
+                  className="text-[11px] font-medium hover:underline"
+                  style={{ color: 'var(--th-muted)' }}
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
             <div className="relative">
               <Lock
                 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
@@ -179,17 +298,25 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
 
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || googleLoading}
           className="th-btn-primary flex w-full items-center justify-center gap-2 py-2.5 text-sm font-medium disabled:opacity-60"
         >
-          {mode === 'magic' ? <Sparkles className="h-4 w-4" /> : <Cloud className="h-4 w-4" />}
+          {mode === 'magic' ? (
+            <Sparkles className="h-4 w-4" />
+          ) : mode === 'reset' ? (
+            <KeyRound className="h-4 w-4" />
+          ) : (
+            <Cloud className="h-4 w-4" />
+          )}
           {loading
             ? 'Working...'
             : mode === 'signin'
-              ? 'Sign in with Supabase'
+              ? 'Sign in'
               : mode === 'signup'
                 ? 'Create cloud account'
-                : 'Send magic link'}
+                : mode === 'reset'
+                  ? 'Send reset link'
+                  : 'Send magic link'}
         </button>
       </form>
 
@@ -206,24 +333,45 @@ export function AuthGate({ onContinueLocal, onClose, isModal = false }: AuthGate
             className="mt-2.5 text-center text-[11px] leading-relaxed"
             style={{ color: 'var(--th-muted)' }}
           >
-            Try it instantly on this device. You can sign in and sync your habits to Supabase cloud anytime.
+            Try it instantly on this device. Sign in anytime to sync across phone & desktop.
           </p>
         </div>
       )}
+
+      {/* Privacy & Terms footer */}
+      <div className="mt-4 flex items-center justify-center gap-2 text-[11px]" style={{ color: 'var(--th-muted)' }}>
+        <button
+          type="button"
+          onClick={() => setLegalModal('privacy')}
+          className="hover:underline"
+        >
+          Privacy Policy
+        </button>
+        <span>·</span>
+        <button
+          type="button"
+          onClick={() => setLegalModal('terms')}
+          className="hover:underline"
+        >
+          Terms
+        </button>
+      </div>
     </div>
   )
 
-  if (isModal) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-        {card}
-      </div>
-    )
-  }
-
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      {card}
-    </div>
+    <>
+      {isModal ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+          {card}
+        </div>
+      ) : (
+        <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+          {card}
+        </div>
+      )}
+
+      {legalModal && <LegalModal initialTab={legalModal} onClose={() => setLegalModal(null)} />}
+    </>
   )
 }

@@ -308,12 +308,15 @@ export function clearLocalData() {
   localStorage.removeItem(LOCAL_ENTRIES_KEY)
 }
 
-export async function fetchCloudData(): Promise<{
+export const DEFAULT_HISTORY_DAYS = 90
+
+export async function fetchCloudData(daysWindow = DEFAULT_HISTORY_DAYS): Promise<{
   habits: Habit[]
   entries: HabitEntry[]
   prefs: UserPreferences
 }> {
   const defaultPrefs = getDefaultPrefs()
+  const cutoffDate = addDays(getTodayKey(), -daysWindow)
 
   const [habitsRes, entriesRes, prefsRes] = await Promise.all([
     supabase
@@ -324,6 +327,7 @@ export async function fetchCloudData(): Promise<{
     supabase
       .from('habit_entries')
       .select('*')
+      .gte('entry_date', cutoffDate)
       .order('entry_date', { ascending: false }),
     supabase.from('user_preferences').select('*').maybeSingle(),
   ])
@@ -345,6 +349,26 @@ export async function fetchCloudData(): Promise<{
     habits: (habitsRes.data || []).map(mapHabitRow),
     entries: (entriesRes.data || []).map(mapEntryRow),
     prefs,
+  }
+}
+
+export async function fetchAllCloudEntries(): Promise<HabitEntry[]> {
+  const { data, error } = await supabase
+    .from('habit_entries')
+    .select('*')
+    .order('entry_date', { ascending: false })
+
+  if (error) throw error
+  return (data || []).map(mapEntryRow)
+}
+
+export async function deleteCloudAccount(): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('delete-account', {
+    method: 'POST',
+  })
+  if (error) throw error
+  if (data && typeof data === 'object' && 'error' in data && data.error) {
+    throw new Error(String(data.error))
   }
 }
 

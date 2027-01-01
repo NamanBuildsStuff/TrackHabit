@@ -26,11 +26,21 @@ interface GraphsViewProps {
   habits: Habit[]
   entries: HabitEntry[]
   emojiStyle: EmojiStyle
+  hasFullHistory: boolean
+  loadingFullHistory: boolean
+  onLoadAllHistory: () => Promise<HabitEntry[]> | void
 }
 
 type RangeKey = '7d' | '30d' | '90d' | 'all'
 
-export function GraphsView({ habits, entries, emojiStyle }: GraphsViewProps) {
+export function GraphsView({
+  habits,
+  entries,
+  emojiStyle,
+  hasFullHistory,
+  loadingFullHistory,
+  onLoadAllHistory,
+}: GraphsViewProps) {
   const activeHabits = useMemo(() => habits.filter((h) => !h.is_archived), [habits])
   const [range, setRange] = useState<RangeKey>('30d')
   const [selectedHabitId, setSelectedHabitId] = useState<number | null>(() => {
@@ -207,7 +217,12 @@ export function GraphsView({ habits, entries, emojiStyle }: GraphsViewProps) {
             <button
               key={key}
               type="button"
-              onClick={() => setRange(key)}
+              onClick={() => {
+                setRange(key)
+                if (key === 'all' && !hasFullHistory) {
+                  void onLoadAllHistory()
+                }
+              }}
               className="rounded-lg px-2.5 py-1 uppercase transition"
               style={
                 range === key
@@ -215,7 +230,7 @@ export function GraphsView({ habits, entries, emojiStyle }: GraphsViewProps) {
                   : { color: 'var(--th-muted)' }
               }
             >
-              {key}
+              {key === 'all' && loadingFullHistory ? '...' : key}
             </button>
           ))}
         </div>

@@ -685,6 +685,7 @@ function HabitCard({
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     type="text"
+                    maxLength={2000}
                     value={textDraft}
                     onChange={(e) => setTextDraft(e.target.value)}
                     onKeyDown={(e) => {

@@ -16,6 +16,7 @@ import { BrandLogo } from './components/BrandLogo'
 import { GraphsView } from './components/GraphsView'
 import { HabitFormModal } from './components/HabitFormModal'
 import { HabitsManageView } from './components/HabitsManageView'
+import { PasswordRecoveryModal } from './components/PasswordRecoveryModal'
 import { SettingsView } from './components/SettingsView'
 import { TodayView } from './components/TodayView'
 import { getTodayKey } from './lib/dates'
@@ -27,8 +28,10 @@ import {
 import {
   clearLocalData,
   createCloudHabit,
+  deleteCloudAccount,
   deleteCloudEntry,
   deleteCloudHabit,
+  fetchAllCloudEntries,
   fetchCloudData,
   getDefaultPrefs,
   hasLocalDataToMigrate,
@@ -54,7 +57,14 @@ import type {
 
 const LOCAL_MODE_KEY = 'trackhabit.useLocalMode.v1'
 
-function deriveFallbackName(email?: string | null): string {
+function deriveFallbackName(session?: Session | null): string {
+  const meta = session?.user?.user_metadata as Record<string, unknown> | undefined
+  const fullName = typeof meta?.full_name === 'string' ? meta.full_name.trim() : ''
+  const givenName = typeof meta?.given_name === 'string' ? meta.given_name.trim() : ''
+  if (givenName) return givenName
+  if (fullName) return fullName.split(' ')[0]
+
+  const email = session?.user?.email
   if (!email) return 'Friend'
   const prefix = email.split('@')[0]?.replace(/[0-9._-]+/g, ' ').trim()
   if (!prefix) return 'Friend'
@@ -85,8 +95,11 @@ export function App() {
   const [entries, setEntries] = useState<HabitEntry[]>([])
   const [prefs, setPrefs] = useState<UserPreferences>(getDefaultPrefs)
   const [loadingData, setLoadingData] = useState(true)
+  const [hasFullHistory, setHasFullHistory] = useState(true)
+  const [loadingFullHistory, setLoadingFullHistory] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
   const [localMigrationAvailable, setLocalMigrationAvailable] = useState(false)
+  const [showRecoveryModal, setShowRecoveryModal] = useState(false)
 
   const [habitModalOpen, setHabitModalOpen] = useState(false)
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
@@ -112,8 +125,11 @@ export function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession)
+      if (event === 'PASSWORD_RECOVERY') {
+        setShowRecoveryModal(true)
+      }
       if (nextSession) {
         setShowAuthModal(false)
       }
@@ -148,6 +164,7 @@ export function App() {
         setHabits(data.habits)
         setEntries(data.entries)
         setPrefs(data.prefs)
+        setHasFullHistory(false)
         setLocalMigrationAvailable(hasLocalDataToMigrate())
       } catch (err) {
         setSyncError(err instanceof Error ? err.message : 'Failed to load cloud data.')
@@ -159,6 +176,7 @@ export function App() {
       setHabits(local.habits)
       setEntries(local.entries)
       setPrefs(local.prefs)
+      setHasFullHistory(true)
       setLoadingData(false)
     } else {
       setLoadingData(false)
@@ -386,6 +404,35 @@ export function App() {
     await refreshData()
   }
 
+  async function handleLoadAllHistory(): Promise<HabitEntry[]> {
+    if (!isCloud || hasFullHistory) return entries
+    setLoadingFullHistory(true)
+    try {
+      const all = await fetchAllCloudEntries()
+      setEntries(all)
+      setHasFullHistory(true)
+      return all
+    } finally {
+      setLoadingFullHistory(false)
+    }
+  }
+
+  async function handleDeleteAccount() {
+    if (isCloud) {
+      await deleteCloudAccount()
+      await supabase.auth.signOut().catch(() => {})
+      setSession(null)
+    }
+    clearLocalData()
+    localStorage.removeItem(LOCAL_MODE_KEY)
+    localStorage.removeItem('trackhabit.local.prefs.v1')
+    setUseLocalMode(false)
+    setHabits([])
+    setEntries([])
+    setPrefs(getDefaultPrefs())
+    setTab('today')
+  }
+
   if (!authReady) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
@@ -409,7 +456,7 @@ export function App() {
   ]
 
   const effectiveDisplayName =
-    prefs.display_name.trim() || deriveFallbackName(session?.user?.email)
+    prefs.display_name.trim() || deriveFallbackName(session)
 
   return (
     <div className="min-h-dvh pb-24 sm:pb-12">
@@ -636,6 +683,9 @@ export function App() {
                 habits={habits}
                 entries={entries}
                 emojiStyle={prefs.ui_config.emojiStyle}
+                hasFullHistory={hasFullHistory}
+                loadingFullHistory={loadingFullHistory}
+                onLoadAllHistory={handleLoadAllHistory}
               />
             )}
 
@@ -664,10 +714,13 @@ export function App() {
                 entries={entries}
                 prefs={prefs}
                 hasLocalToMigrate={localMigrationAvailable}
+                hasFullHistory={hasFullHistory}
                 onUpdatePrefs={handleUpdatePrefs}
                 onOpenAuth={() => setShowAuthModal(true)}
                 onSignOut={handleSignOut}
                 onMigrateLocal={handleMigrateLocal}
+                onLoadAllHistory={handleLoadAllHistory}
+                onDeleteAccount={handleDeleteAccount}
                 onTriggerAlert={(alert) =>
                   setActiveAlerts((prev) => [...prev, alert])
                 }
@@ -729,6 +782,14 @@ export function App() {
           isModal
           onContinueLocal={() => setShowAuthModal(false)}
           onClose={() => setShowAuthModal(false)}
+        />
+      )}
+
+      {/* Password Recovery Modal after clicking reset email link */}
+      {showRecoveryModal && (
+        <PasswordRecoveryModal
+          onComplete={() => setShowRecoveryModal(false)}
+          onClose={() => setShowRecoveryModal(false)}
         />
       )}
     </div>

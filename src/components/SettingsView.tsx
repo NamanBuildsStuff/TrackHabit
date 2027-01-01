@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  AlertTriangle,
   Bell,
   Bot,
   CalendarPlus,
@@ -12,10 +13,13 @@ import {
   LogOut,
   Palette,
   RotateCcw,
+  ShieldCheck,
   Sliders,
+  Trash2,
   Upload,
   User,
 } from 'lucide-react'
+import { LegalModal } from './LegalModal'
 import { exportAllAsJson, exportEntriesAsCsv } from '../lib/exportData'
 import {
   downloadRemindersIcs,
@@ -45,10 +49,13 @@ interface SettingsViewProps {
   entries: HabitEntry[]
   prefs: UserPreferences
   hasLocalToMigrate: boolean
+  hasFullHistory: boolean
   onUpdatePrefs: (patch: Partial<UserPreferences>) => Promise<void> | void
   onOpenAuth: () => void
   onSignOut: () => Promise<void> | void
   onMigrateLocal: () => Promise<void>
+  onLoadAllHistory: () => Promise<HabitEntry[]>
+  onDeleteAccount: () => Promise<void>
   onTriggerAlert: (alert: ReminderAlert) => void
 }
 
@@ -58,10 +65,13 @@ export function SettingsView({
   entries,
   prefs,
   hasLocalToMigrate,
+  hasFullHistory,
   onUpdatePrefs,
   onOpenAuth,
   onSignOut,
   onMigrateLocal,
+  onLoadAllHistory,
+  onDeleteAccount,
   onTriggerAlert,
 }: SettingsViewProps) {
   const [perm, setPerm] = useState(getNotificationPermission)
@@ -70,9 +80,15 @@ export function SettingsView({
     text: string
   } | null>(null)
   const [migrating, setMigrating] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [copiedSql, setCopiedSql] = useState(false)
   const [nameDraft, setNameDraft] = useState(prefs.display_name)
   const [nameSaved, setNameSaved] = useState(false)
+  const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null)
+  const [showDeletePanel, setShowDeletePanel] = useState(false)
+  const [deleteConfirmText, setDeleteConfirmText] = useState('')
+  const [deletingAccount, setDeletingAccount] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const activeRemindersCount = habits.filter((h) => !h.is_archived && h.reminder_times.length > 0).length
   const nextReminder = getNextUpcomingReminder(habits, entries)
@@ -178,6 +194,35 @@ export function SettingsView({
         tone: 'warn',
         text: res.error || 'System notification unavailable here, but the in-app banner & chime above worked.',
       })
+    }
+  }
+
+  async function handleExport(kind: 'csv' | 'json') {
+    setExporting(true)
+    try {
+      const fullEntries = hasFullHistory ? entries : await onLoadAllHistory()
+      if (kind === 'csv') {
+        exportEntriesAsCsv(habits, fullEntries)
+      } else {
+        exportAllAsJson(habits, fullEntries)
+      }
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  async function handleConfirmDeleteAccount() {
+    if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return
+    setDeleteError(null)
+    setDeletingAccount(true)
+    try {
+      await onDeleteAccount()
+      setShowDeletePanel(false)
+      setDeleteConfirmText('')
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete account.')
+    } finally {
+      setDeletingAccount(false)
     }
   }
 
@@ -672,16 +717,18 @@ order by entry_date desc;`
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => exportEntriesAsCsv(habits, entries)}
-            className="th-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
+            disabled={exporting}
+            onClick={() => void handleExport('csv')}
+            className="th-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
-            Export CSV ({entries.length} rows)
+            {exporting ? 'Preparing...' : `Export CSV (${entries.length}${hasFullHistory ? '' : '+'} rows)`}
           </button>
           <button
             type="button"
-            onClick={() => exportAllAsJson(habits, entries)}
-            className="th-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
+            disabled={exporting}
+            onClick={() => void handleExport('json')}
+            className="th-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5" />
             Export Full JSON
@@ -727,6 +774,115 @@ order by entry_date desc;`
           </pre>
         </div>
       </section>
+
+      {/* Privacy, Terms & Danger Zone */}
+      <section className="th-card space-y-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <ShieldCheck className="h-4.5 w-4.5 text-emerald-500" />
+            <div>
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
+                Privacy & Terms
+              </h3>
+              <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
+                No ads, no trackers, strict row-level data isolation
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLegalModal('privacy')}
+              className="th-btn-secondary px-3 py-1.5 text-xs font-medium"
+            >
+              Privacy Policy
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalModal('terms')}
+              className="th-btn-secondary px-3 py-1.5 text-xs font-medium"
+            >
+              Terms
+            </button>
+          </div>
+        </div>
+
+        <div className="border-t pt-4" style={{ borderColor: 'var(--th-border)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="h-4.5 w-4.5 text-rose-500" />
+              <div>
+                <h4 className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+                  {userEmail ? 'Delete Account & All Data' : 'Erase Local Device Data'}
+                </h4>
+                <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
+                  {userEmail
+                    ? 'Permanently removes your Supabase account, habits, logs, and settings.'
+                    : 'Clears all habits, entries, and preferences stored in this browser.'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowDeletePanel((v) => !v)
+                setDeleteConfirmText('')
+                setDeleteError(null)
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:bg-rose-500/20 dark:text-rose-400"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {userEmail ? 'Delete account' : 'Erase local data'}
+            </button>
+          </div>
+
+          {showDeletePanel && (
+            <div className="mt-3 space-y-2.5 rounded-xl border border-rose-500/30 bg-rose-500/5 p-3.5">
+              <p className="text-xs leading-relaxed" style={{ color: 'var(--th-text)' }}>
+                This action cannot be undone. Type{' '}
+                <strong className="font-mono-nums text-rose-600 dark:text-rose-400">DELETE</strong>{' '}
+                below to permanently erase everything.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder="Type DELETE"
+                  className="th-input font-mono-nums w-40 px-3 py-1.5 text-xs uppercase"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    deletingAccount || deleteConfirmText.trim().toUpperCase() !== 'DELETE'
+                  }
+                  onClick={() => void handleConfirmDeleteAccount()}
+                  className="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-rose-700 disabled:opacity-40"
+                >
+                  {deletingAccount ? 'Deleting...' : 'Confirm permanent delete'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeletePanel(false)
+                    setDeleteConfirmText('')
+                  }}
+                  className="rounded-xl px-2.5 py-1.5 text-xs"
+                  style={{ color: 'var(--th-muted)' }}
+                >
+                  Cancel
+                </button>
+              </div>
+              {deleteError && (
+                <p className="text-xs text-rose-600 dark:text-rose-400">{deleteError}</p>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {legalModal && <LegalModal initialTab={legalModal} onClose={() => setLegalModal(null)} />}
     </div>
   )
 }
