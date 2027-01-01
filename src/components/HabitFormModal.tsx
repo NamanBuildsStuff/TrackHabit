@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { CheckSquare, Clock, Hash, Plus, Smile, Type, X } from 'lucide-react'
+import { CheckSquare, Clock, Hash, Plus, Type, X } from 'lucide-react'
 import {
-  CURATED_EMOJIS,
   HABIT_COLORS,
   WEEKDAYS,
   type EmojiStyle,
@@ -11,6 +10,7 @@ import {
   type TargetDirection,
 } from '../types/habit'
 import { formatTime12h } from '../lib/dates'
+import { HabitIconBadge, VECTOR_HABIT_ICONS } from '../lib/habitIcons'
 
 interface HabitFormModalProps {
   initialHabit?: Habit | null
@@ -26,7 +26,7 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     preset: {
       name: 'Weight Check',
       description: 'Morning weigh-in',
-      emoji: '⚖️',
+      emoji: 'icon:scale',
       entry_type: 'number',
       unit: 'kg',
       target_value: 70,
@@ -37,14 +37,14 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     },
   },
   {
-    label: 'Morning Walk',
+    label: 'Gym Workout',
     preset: {
-      name: 'Morning Walk',
-      description: '20 minutes outside',
-      emoji: '🚶',
+      name: 'Gym Workout',
+      description: 'Strength session',
+      emoji: 'icon:dumbbell',
       entry_type: 'checkbox',
-      reminder_times: ['07:30'],
-      schedule_days: [0, 1, 2, 3, 4, 5, 6],
+      reminder_times: ['18:00'],
+      schedule_days: [1, 2, 3, 4, 5, 6],
       color: '#059669',
     },
   },
@@ -53,7 +53,7 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     preset: {
       name: 'Drink Water',
       description: 'Daily hydration goal',
-      emoji: '💧',
+      emoji: 'icon:droplets',
       entry_type: 'number',
       unit: 'L',
       target_value: 2.5,
@@ -68,7 +68,7 @@ const TEMPLATES: Array<{ label: string; preset: HabitInput }> = [
     preset: {
       name: 'Daily Highlight',
       description: 'One line on what went well',
-      emoji: '✨',
+      emoji: 'icon:sparkles',
       entry_type: 'text',
       reminder_times: ['21:30'],
       schedule_days: [0, 1, 2, 3, 4, 5, 6],
@@ -86,8 +86,8 @@ export function HabitFormModal({
 }: HabitFormModalProps) {
   const [name, setName] = useState(initialHabit?.name ?? '')
   const [description, setDescription] = useState(initialHabit?.description ?? '')
-  const [emoji, setEmoji] = useState(initialHabit?.emoji ?? '')
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false)
+  const [emoji, setEmoji] = useState(initialHabit?.emoji ?? 'icon:check')
+  const [showIconPicker, setShowIconPicker] = useState(false)
   const [entryType, setEntryType] = useState<EntryType>(initialHabit?.entry_type ?? 'checkbox')
   const [unit, setUnit] = useState(initialHabit?.unit ?? '')
   const [targetValue, setTargetValue] = useState(
@@ -109,7 +109,7 @@ export function HabitFormModal({
   function applyTemplate(preset: HabitInput) {
     setName(preset.name)
     setDescription(preset.description ?? '')
-    setEmoji(preset.emoji ?? '')
+    setEmoji(preset.emoji ?? 'icon:check')
     setEntryType(preset.entry_type)
     setUnit(preset.unit ?? '')
     setTargetValue(preset.target_value != null ? String(preset.target_value) : '')
@@ -204,11 +204,15 @@ export function HabitFormModal({
                   key={tpl.label}
                   type="button"
                   onClick={() => applyTemplate(tpl.preset)}
-                  className="th-btn-secondary inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
+                  className="th-btn-secondary inline-flex items-center gap-1.5 rounded-full py-1 pr-3 pl-1.5 text-xs font-medium"
                 >
-                  <span className={emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}>
-                    {tpl.preset.emoji}
-                  </span>
+                  <HabitIconBadge
+                    emoji={tpl.preset.emoji}
+                    entryType={tpl.preset.entry_type}
+                    color={tpl.preset.color}
+                    emojiStyle={emojiStyle}
+                    size="sm"
+                  />
                   {tpl.label}
                 </button>
               ))}
@@ -217,27 +221,28 @@ export function HabitFormModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Emoji + Habit name row */}
+          {/* Vector Icon + Habit name row */}
           <div>
             <label
               className="mb-1.5 block text-xs font-medium"
               style={{ color: 'var(--th-muted)' }}
             >
-              Icon & habit name
+              Vector icon & habit name
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setShowEmojiPicker((v) => !v)}
-                title="Pick emoji"
-                aria-label="Choose habit emoji"
-                className="th-btn-secondary flex h-10 w-11 shrink-0 items-center justify-center text-lg"
+                onClick={() => setShowIconPicker((v) => !v)}
+                title="Choose vector icon"
+                aria-label="Choose habit icon"
+                className="th-press shrink-0 rounded-xl ring-offset-2 transition focus-visible:ring-2"
               >
-                {emoji ? (
-                  <span className={emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}>{emoji}</span>
-                ) : (
-                  <Smile className="h-4.5 w-4.5" style={{ color: 'var(--th-muted)' }} />
-                )}
+                <HabitIconBadge
+                  emoji={emoji}
+                  entryType={entryType}
+                  color={color}
+                  emojiStyle={emojiStyle}
+                />
               </button>
 
               <input
@@ -246,38 +251,22 @@ export function HabitFormModal({
                 maxLength={120}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Weight Check, Read 20 pages, Meditate"
+                placeholder="e.g. Weight Check, Gym, Read 20 pages"
                 className="th-input flex-1 px-3.5 py-2.5 text-sm"
               />
             </div>
 
-            {showEmojiPicker && (
+            {showIconPicker && (
               <div
                 className="th-surface-alt mt-2.5 rounded-2xl border p-3"
                 style={{ borderColor: 'var(--th-border)' }}
               >
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={emoji}
-                      onChange={(e) => setEmoji(e.target.value.slice(0, 4))}
-                      placeholder="Any emoji..."
-                      className="th-input w-24 px-2.5 py-1 text-center text-sm"
-                    />
-                    {emoji && (
-                      <button
-                        type="button"
-                        onClick={() => setEmoji('')}
-                        className="rounded-lg px-2 py-1 text-[11px] font-medium"
-                        style={{ color: 'var(--th-muted)' }}
-                      >
-                        Use default icon
-                      </button>
-                    )}
-                  </div>
+                  <span className="text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
+                    Choose a vector symbol
+                  </span>
 
-                  {/* Color vs Grayscale emoji toggle */}
+                  {/* Color vs Grayscale badge toggle */}
                   <div
                     className="inline-flex rounded-lg border p-0.5 text-[11px] font-medium"
                     style={{
@@ -312,29 +301,37 @@ export function HabitFormModal({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-8 gap-1">
-                  {CURATED_EMOJIS.map((item) => {
-                    const selected = emoji === item
+                <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+                  {VECTOR_HABIT_ICONS.map((item) => {
+                    const IconComp = item.icon
+                    const selected = emoji === item.id
+                    const bg = emojiStyle === 'grayscale' ? '#27272a' : color
                     return (
                       <button
-                        key={item}
+                        key={item.id}
                         type="button"
+                        title={item.label}
+                        aria-label={item.label}
                         onClick={() => {
-                          setEmoji(item)
-                          setShowEmojiPicker(false)
+                          setEmoji(item.id)
+                          setShowIconPicker(false)
                         }}
-                        className="flex h-9 items-center justify-center rounded-xl text-lg transition hover:scale-110"
+                        className="th-press flex h-10 items-center justify-center rounded-xl transition"
                         style={
                           selected
                             ? {
-                                backgroundColor: 'var(--th-accent)',
+                                backgroundColor: bg,
+                                color: '#fafafa',
+                                boxShadow: '0 0 0 2px var(--th-surface), 0 0 0 4px var(--th-accent)',
                               }
-                            : { backgroundColor: 'var(--th-surface)' }
+                            : {
+                                backgroundColor: bg,
+                                color: '#fafafa',
+                                opacity: 0.78,
+                              }
                         }
                       >
-                        <span className={emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}>
-                          {item}
-                        </span>
+                        <IconComp className="h-[18px] w-[18px] stroke-[2]" />
                       </button>
                     )
                   })}
@@ -355,7 +352,7 @@ export function HabitFormModal({
               maxLength={200}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Right after waking up"
+              placeholder="Leave blank for a clean single-line habit"
               className="th-input w-full px-3.5 py-2 text-sm"
             />
           </div>
@@ -569,7 +566,7 @@ export function HabitFormModal({
               className="mb-1.5 block text-xs font-medium"
               style={{ color: 'var(--th-muted)' }}
             >
-              Graph & accent color
+              Icon & graph color
             </label>
             <div className="flex flex-wrap items-center gap-2">
               {HABIT_COLORS.map((swatch) => (
@@ -579,11 +576,14 @@ export function HabitFormModal({
                   title={swatch.name}
                   onClick={() => setColor(swatch.value)}
                   className={`h-7 w-7 rounded-full transition ${
-                    color === swatch.value ? 'scale-110 ring-2 ring-offset-2' : 'opacity-80 hover:opacity-100'
+                    color === swatch.value ? 'scale-110' : 'opacity-80 hover:opacity-100'
                   }`}
                   style={{
                     backgroundColor: swatch.value,
-                    boxShadow: color === swatch.value ? '0 0 0 2px var(--th-surface), 0 0 0 4px var(--th-accent)' : undefined,
+                    boxShadow:
+                      color === swatch.value
+                        ? '0 0 0 2px var(--th-surface), 0 0 0 4px var(--th-accent)'
+                        : undefined,
                   }}
                 />
               ))}
@@ -602,7 +602,7 @@ export function HabitFormModal({
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="th-btn-primary px-5 py-2.5 text-sm font-medium disabled:opacity-50"
+              className="th-btn-primary rounded-full px-5 py-2.5 text-sm font-medium disabled:opacity-50"
             >
               {saving ? 'Saving...' : initialHabit ? 'Save changes' : 'Create habit'}
             </button>

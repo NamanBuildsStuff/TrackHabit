@@ -470,10 +470,10 @@ order by entry_date desc;`
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-semibold" style={{ color: 'var(--th-text)' }}>
-                Emoji Style
+                Icon Badge Style
               </p>
               <p className="text-[11px]" style={{ color: 'var(--th-muted)' }}>
-                Full color or minimalist monochrome
+                Colored badges or minimalist monochrome
               </p>
             </div>
             <div
@@ -482,9 +482,9 @@ order by entry_date desc;`
             >
               {(
                 [
-                  { id: 'color', label: '✨ Color', gray: false },
-                  { id: 'grayscale', label: '✨ Gray', gray: true },
-                ] as Array<{ id: EmojiStyle; label: string; gray: boolean }>
+                  { id: 'color', label: 'Color' },
+                  { id: 'grayscale', label: 'Grayscale' },
+                ] as Array<{ id: EmojiStyle; label: string }>
               ).map((opt) => (
                 <button
                   key={opt.id}
@@ -497,7 +497,7 @@ order by entry_date desc;`
                       : { color: 'var(--th-muted)' }
                   }
                 >
-                  <span className={opt.gray ? 'emoji-grayscale' : ''}>{opt.label}</span>
+                  {opt.label}
                 </button>
               ))}
             </div>

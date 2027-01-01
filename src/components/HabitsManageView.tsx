@@ -1,5 +1,6 @@
 import { Archive, ArchiveRestore, CheckSquare, Clock, Hash, Pencil, Plus, Trash2, Type } from 'lucide-react'
 import { calculateStreak, formatTime12h } from '../lib/dates'
+import { HabitIconBadge } from '../lib/habitIcons'
 import { WEEKDAYS, type EmojiStyle, type Habit, type HabitEntry } from '../types/habit'
 
 interface HabitsManageViewProps {
@@ -106,20 +107,13 @@ export function HabitsManageView({
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    {habit.emoji ? (
-                      <span
-                        className={`text-base leading-none ${
-                          emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''
-                        }`}
-                      >
-                        {habit.emoji}
-                      </span>
-                    ) : (
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: habit.color }}
-                      />
-                    )}
+                    <HabitIconBadge
+                      emoji={habit.emoji}
+                      entryType={habit.entry_type}
+                      color={habit.color}
+                      emojiStyle={emojiStyle}
+                      size="sm"
+                    />
                     <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
                       {habit.name}
                     </h3>
@@ -208,20 +202,13 @@ export function HabitsManageView({
               className="th-card flex items-center justify-between gap-3 px-4 py-3 opacity-75"
             >
               <div className="flex items-center gap-2.5">
-                {habit.emoji ? (
-                  <span
-                    className={`text-sm opacity-60 ${
-                      emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''
-                    }`}
-                  >
-                    {habit.emoji}
-                  </span>
-                ) : (
-                  <span
-                    className="h-2.5 w-2.5 rounded-full opacity-50"
-                    style={{ backgroundColor: habit.color }}
-                  />
-                )}
+                <HabitIconBadge
+                  emoji={habit.emoji}
+                  entryType={habit.entry_type}
+                  color={habit.color}
+                  emojiStyle={emojiStyle}
+                  size="sm"
+                />
                 <span className="text-sm line-through" style={{ color: 'var(--th-muted)' }}>
                   {habit.name}
                 </span>

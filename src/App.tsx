@@ -104,6 +104,14 @@ export function App() {
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null)
   const [activeAlerts, setActiveAlerts] = useState<ReminderAlert[]>([])
   const [dismissedReminderNudge, setDismissedReminderNudge] = useState(false)
+  const [scrollY, setScrollY] = useState(0)
+
+  useEffect(() => {
+    const onScroll = () => setScrollY(window.scrollY || 0)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
 
   const isCloud = Boolean(session?.user)
 
@@ -468,19 +476,28 @@ export function App() {
     prefs.display_name.trim() || deriveFallbackName(session)
 
   const activeNavIndex = navItems.findIndex((i) => i.id === tab)
+  const topSidesOpacity = Math.max(0, 1 - scrollY / 72)
+  const topSidesHidden = scrollY > 56
 
   return (
-    <div className="relative min-h-dvh pb-32 sm:pb-12">
+    <div className="relative min-h-dvh pb-28 sm:pb-12">
       <AmbientBackground enabled={prefs.ui_config.ambientGradient} />
 
-      {/* Transparent Floating Top Bar (individual pill & circle islands over the aurora) */}
-      <header className="relative z-30 pt-3 pb-1 sm:sticky sm:top-0 sm:pt-4">
+      {/* Transparent Floating Top Bar: logo & settings smoothly fade as you scroll */}
+      <header className="sticky top-0 z-30 pointer-events-none pt-3 pb-1 sm:pt-4">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 sm:px-6">
-          {/* Top-left floating BrandLogo */}
+          {/* Top-left floating BrandLogo (fades cleanly on scroll) */}
           <button
             type="button"
             onClick={() => setTab('today')}
-            className="th-press focus:outline-none"
+            tabIndex={topSidesHidden ? -1 : 0}
+            className={`th-press focus:outline-none transition-opacity duration-150 ${
+              topSidesHidden ? 'pointer-events-none' : 'pointer-events-auto'
+            }`}
+            style={{
+              opacity: topSidesOpacity,
+              transform: `translate3d(0, ${-Math.min(scrollY * 0.14, 10)}px, 0)`,
+            }}
             aria-label="Go to Today"
           >
             <BrandLogo />
@@ -489,7 +506,7 @@ export function App() {
           {/* Desktop Center Floating Pill Navigation Island */}
           <nav
             aria-label="Primary navigation"
-            className="th-floating-island hidden items-center rounded-full p-1 sm:flex"
+            className="th-floating-island pointer-events-auto hidden items-center rounded-full p-1 sm:flex"
           >
             <div className="relative grid grid-cols-3">
               {activeNavIndex >= 0 && (
@@ -520,33 +537,38 @@ export function App() {
             </div>
           </nav>
 
-          {/* Top-right rounded Settings cog island */}
+          {/* Top-right rounded Settings cog island (fades cleanly on scroll) */}
           <button
             type="button"
             onClick={() => setTab(tab === 'settings' ? 'today' : 'settings')}
+            tabIndex={topSidesHidden ? -1 : 0}
             aria-label="Settings"
             title="Settings & cloud sync"
-            className="th-floating-island th-press relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
-            style={
-              tab === 'settings'
+            className={`th-floating-island th-press relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full outline-none transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-zinc-400 ${
+              topSidesHidden ? 'pointer-events-none' : 'pointer-events-auto'
+            }`}
+            style={{
+              opacity: topSidesOpacity,
+              transform: `translate3d(0, ${-Math.min(scrollY * 0.14, 10)}px, 0)`,
+              ...(tab === 'settings'
                 ? {
                     backgroundColor: 'var(--th-accent)',
                     color: 'var(--th-accent-fg)',
                     borderColor: 'var(--th-accent)',
                   }
-                : { color: 'var(--th-text)' }
-            }
+                : { color: 'var(--th-text)' }),
+            }}
           >
             <Settings
-              className={`h-5 w-5 transition-transform duration-300 ${
+              className={`h-4.5 w-4.5 transition-transform duration-300 ${
                 tab === 'settings' ? 'rotate-45 stroke-[2.2]' : 'stroke-[1.85]'
               }`}
             />
             {isCloud && tab !== 'settings' && (
               <span
                 title="Synced to Supabase Cloud"
-                className="absolute top-2 right-2 h-2 w-2 rounded-full bg-emerald-500 ring-2"
-                style={{ boxShadow: '0 0 0 2px var(--th-surface)' }}
+                className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-emerald-500"
+                style={{ boxShadow: '0 0 0 1.5px var(--th-surface)' }}
               />
             )}
           </button>
@@ -728,11 +750,11 @@ export function App() {
         )}
       </main>
 
-      {/* Mobile Floating Pill Island Navigation (3 clean tabs; Settings is top-left cog) */}
+      {/* Mobile Floating Pill Island Navigation (slim, refined 3-tab island) */}
       <div className="pb-safe pointer-events-none fixed inset-x-0 bottom-2 z-30 px-4 sm:hidden">
         <nav
           aria-label="Primary navigation"
-          className="th-floating-island pointer-events-auto relative mx-auto max-w-[300px] rounded-full p-1.5"
+          className="th-floating-island pointer-events-auto relative mx-auto max-w-[280px] rounded-full p-1"
         >
           <div className="relative grid grid-cols-3">
             {/* Smoothly gliding rounded active pill */}
@@ -754,12 +776,12 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className="th-press relative z-10 flex flex-col items-center justify-center gap-1 rounded-full py-2 text-xs font-medium"
+                  className="th-press relative z-10 flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[11px] font-medium"
                   style={{
                     color: active ? 'var(--th-text)' : 'var(--th-muted)',
                   }}
                 >
-                  <Icon className={`h-5 w-5 transition-transform duration-200 ${active ? 'scale-105 stroke-[2.3]' : 'stroke-[1.75]'}`} />
+                  <Icon className={`h-4.5 w-4.5 transition-transform duration-200 ${active ? 'scale-105 stroke-[2.15]' : 'stroke-[1.7]'}`} />
                   <span className="leading-none">{item.label}</span>
                 </button>
               )

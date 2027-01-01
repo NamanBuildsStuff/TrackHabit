@@ -6,11 +6,9 @@ import {
   ChevronRight,
   Clock,
   Flame,
-  Hash,
   Lock,
   Pencil,
   Plus,
-  Type,
 } from 'lucide-react'
 import {
   addDays,
@@ -29,6 +27,7 @@ import {
   parseDateKey,
   shiftMonth,
 } from '../lib/dates'
+import { HabitIconBadge } from '../lib/habitIcons'
 import type { EmojiStyle, Habit, HabitEntry, HabitEntryInput } from '../types/habit'
 
 interface TodayViewProps {
@@ -65,6 +64,7 @@ export function TodayView({
   const isReadOnly = selectedDate !== today
 
   const [calendarExpanded, setCalendarExpanded] = useState(false)
+  const [editMode, setEditMode] = useState(false)
   const [viewMonth, setViewMonth] = useState<{ year: number; monthIndex: number }>(() => {
     const d = parseDateKey(selectedDate)
     return { year: d.getFullYear(), monthIndex: d.getMonth() }
@@ -73,7 +73,10 @@ export function TodayView({
   useEffect(() => {
     const d = parseDateKey(selectedDate)
     setViewMonth({ year: d.getFullYear(), monthIndex: d.getMonth() })
-  }, [selectedDate])
+    if (selectedDate !== today) {
+      setEditMode(false)
+    }
+  }, [selectedDate, today])
 
   const calendarWeek = useMemo(() => getCalendarWeek(selectedDate), [selectedDate])
   const monthWeeks = useMemo(() => {
@@ -94,7 +97,6 @@ export function TodayView({
     setCalendarExpanded((prev) => {
       const next = !prev
       if (!next) {
-        // Snap month back to selectedDate's month when collapsing
         const d = parseDateKey(selectedDate)
         setViewMonth({ year: d.getFullYear(), monthIndex: d.getMonth() })
       }
@@ -192,23 +194,20 @@ export function TodayView({
           isFuture ? 'opacity-30' : dimOutOfMonth ? 'opacity-35' : 'opacity-100'
         }`}
       >
-        {/* Activity Ring + Date Number inside/paired cleanly like Fitness rings */}
         <div className="relative flex h-11 w-11 items-center justify-center">
           <svg
             viewBox="0 0 40 40"
             className="h-11 w-11 -rotate-90"
             aria-hidden="true"
           >
-            {/* Ring track */}
             <circle
               cx="20"
               cy="20"
               r={RING_RADIUS}
               fill="none"
               stroke="var(--th-ring-track)"
-              strokeWidth="4.5"
+              strokeWidth="4.25"
             />
-            {/* Progress arc */}
             {ratio > 0 && (
               <circle
                 cx="20"
@@ -216,7 +215,7 @@ export function TodayView({
                 r={RING_RADIUS}
                 fill="none"
                 stroke={dayAllDone ? '#10b981' : 'var(--th-ring)'}
-                strokeWidth="4.5"
+                strokeWidth="4.25"
                 strokeLinecap="round"
                 strokeDasharray={RING_CIRCUMFERENCE}
                 strokeDashoffset={dashOffset}
@@ -225,28 +224,21 @@ export function TodayView({
             )}
           </svg>
 
-          {/* Subtle center date or selection indicator */}
+          {/* Clean uniform center date number (no heavy solid center dot on today) */}
           <span
-            className={`font-mono-nums absolute flex h-6 w-6 items-center justify-center rounded-full text-[13px] font-semibold transition-colors duration-200 ${
-              isSelected ? 'shadow-xs' : 'group-hover:opacity-100'
+            className={`font-mono-nums absolute text-[13px] transition-opacity duration-200 ${
+              isSelected ? 'font-bold opacity-100' : 'font-medium opacity-80 group-hover:opacity-100'
             }`}
-            style={
-              isSelected
-                ? {
-                    backgroundColor: 'var(--th-accent)',
-                    color: 'var(--th-accent-fg)',
-                  }
-                : { color: 'var(--th-text)' }
-            }
+            style={{ color: 'var(--th-text)' }}
           >
             {d.getDate()}
           </span>
 
-          {/* Crisp green completion dot at top-right when 100% done (Apple Fitness style) */}
+          {/* Subtle green dot at top-right when 100% done */}
           {dayAllDone && (
             <span
               title="All habits completed"
-              className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2"
+              className="absolute top-0.5 right-0.5 h-2 w-2 rounded-full bg-emerald-500"
               style={{ boxShadow: '0 0 0 1.5px var(--th-surface)' }}
             />
           )}
@@ -282,12 +274,11 @@ export function TodayView({
         </div>
       </section>
 
-      {/* Expandable Mon–Sun Calendar Card */}
+      {/* Expandable Activity Ring Calendar Card */}
       <section
         className="th-card th-card-enter p-4 sm:p-5"
         style={{ '--stagger': 0 } as CSSProperties}
       >
-        {/* Top bar: Clickable Month/Year toggle + Today jump + rounded arrow pills */}
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
@@ -346,7 +337,7 @@ export function TodayView({
           </div>
         </div>
 
-        {/* M T W T F S S weekday header (selected day highlighted in circular pill like Activity Rings) */}
+        {/* M T W T F S S weekday header */}
         <div className="mb-1.5 grid grid-cols-7 gap-x-1 text-center">
           {WEEKDAY_LETTERS.map((letter, idx) => {
             const selectedDayOfWeek = parseDateKey(selectedDate).getDay()
@@ -374,7 +365,7 @@ export function TodayView({
           })}
         </div>
 
-        {/* Unified Mon–Sun calendar: active week stays locked in place while sibling weeks glide open/closed */}
+        {/* Unified Mon–Sun Activity Ring rows */}
         <div>
           {monthWeeks.map((weekRow, rowIdx) => {
             const isRowOpen = calendarExpanded || rowIdx === activeWeekIndex
@@ -395,12 +386,12 @@ export function TodayView({
           })}
         </div>
 
-        {/* Daily completion bar with celebratory emerald tick when 100% completed */}
+        {/* Slim, refined daily progress bar */}
         <div
-          className="mt-4 flex items-center gap-3.5 border-t pt-4"
+          className="mt-3.5 flex items-center gap-3 border-t pt-3"
           style={{ borderColor: 'var(--th-border)' }}
         >
-          <div className="th-surface-alt h-2 flex-1 overflow-hidden rounded-full">
+          <div className="th-surface-alt h-1 flex-1 overflow-hidden rounded-full">
             <div
               className="h-full rounded-full transition-all duration-500 ease-out"
               style={{
@@ -414,13 +405,13 @@ export function TodayView({
             {allCompleted && (
               <span
                 aria-label="All habits completed"
-                className="th-check-pop inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-xs"
+                className="th-check-pop inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white"
               >
-                <Check className="h-3 w-3 stroke-[3.25]" />
+                <Check className="h-2.5 w-2.5 stroke-[3.25]" />
               </span>
             )}
             <span
-              className={`font-mono-nums text-sm font-semibold ${
+              className={`font-mono-nums text-xs font-medium ${
                 allCompleted ? 'text-emerald-600 dark:text-emerald-400' : ''
               }`}
               style={!allCompleted ? { color: 'var(--th-muted)' } : undefined}
@@ -431,7 +422,7 @@ export function TodayView({
         </div>
       </section>
 
-      {/* Habits list */}
+      {/* Habits Section */}
       {scheduledHabits.length === 0 ? (
         <div
           className="th-card border-dashed px-6 py-12 text-center"
@@ -457,7 +448,32 @@ export function TodayView({
           )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
+          {/* Clean Habits section header with single Edit toggle */}
+          <div className="flex items-center justify-between px-1">
+            <span
+              className="text-xs font-semibold tracking-wider uppercase"
+              style={{ color: 'var(--th-muted)' }}
+            >
+              {editMode ? 'Tap any habit to edit' : 'Habits'}
+            </span>
+            {!isReadOnly && (
+              <button
+                type="button"
+                onClick={() => setEditMode((v) => !v)}
+                className="th-press inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium"
+                style={
+                  editMode
+                    ? { backgroundColor: 'var(--th-accent)', color: 'var(--th-accent-fg)' }
+                    : { color: 'var(--th-muted)' }
+                }
+              >
+                {!editMode && <Pencil className="h-3 w-3" />}
+                {editMode ? 'Done' : 'Edit'}
+              </button>
+            )}
+          </div>
+
           {scheduledHabits.map((habit, idx) => {
             const entry = entryByHabit.get(habit.id)
             const streak = calculateStreak(habit, entries, selectedDate)
@@ -484,6 +500,7 @@ export function TodayView({
                 emojiStyle={emojiStyle}
                 staggerIndex={idx + 1}
                 isReadOnly={isReadOnly}
+                editMode={editMode}
                 onSaveEntry={onSaveEntry}
                 onClearEntry={onClearEntry}
                 onEdit={() => onEditHabit(habit)}
@@ -518,6 +535,7 @@ interface HabitCardProps {
   emojiStyle: EmojiStyle
   staggerIndex: number
   isReadOnly: boolean
+  editMode: boolean
   onSaveEntry: (input: HabitEntryInput) => Promise<void> | void
   onClearEntry: (habitId: number, entryDate: string) => Promise<void> | void
   onEdit: () => void
@@ -532,6 +550,7 @@ function HabitCard({
   emojiStyle,
   staggerIndex,
   isReadOnly,
+  editMode,
   onSaveEntry,
   onClearEntry,
   onEdit,
@@ -558,10 +577,9 @@ function HabitCard({
 
   const logged = isEntryLogged(habit, entry)
   const targetMet = isEntryCompleted(habit, entry)
-  const hasEmoji = Boolean(habit.emoji && habit.emoji.trim().length > 0)
 
   async function toggleCheckbox() {
-    if (isReadOnly) return
+    if (isReadOnly || editMode) return
     setSaving(true)
     try {
       if (logged) {
@@ -581,7 +599,7 @@ function HabitCard({
   }
 
   async function saveNumber() {
-    if (isReadOnly) return
+    if (isReadOnly || editMode) return
     const trimmed = numDraft.trim()
     setSaving(true)
     try {
@@ -603,7 +621,7 @@ function HabitCard({
   }
 
   async function saveText() {
-    if (isReadOnly) return
+    if (isReadOnly || editMode) return
     const trimmed = textDraft.trim()
     setSaving(true)
     try {
@@ -637,315 +655,264 @@ function HabitCard({
       ? Number((entry.numeric_value - previousNumeric).toFixed(2))
       : null
 
+  const hasSubtitle =
+    Boolean(habit.description?.trim()) ||
+    habit.reminder_times.length > 0 ||
+    (habit.entry_type === 'number' && (habit.target_value !== null || delta !== null))
+
   return (
     <div
-      className={`th-card th-card-enter group p-4 ${
-        isReadOnly ? 'opacity-90' : 'th-card-interactive'
+      onClick={editMode ? onEdit : undefined}
+      role={editMode ? 'button' : undefined}
+      tabIndex={editMode ? 0 : undefined}
+      onKeyDown={
+        editMode
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onEdit()
+              }
+            }
+          : undefined
+      }
+      className={`th-card th-card-enter group px-4 py-3.5 ${
+        editMode
+          ? 'th-card-interactive cursor-pointer'
+          : isReadOnly
+            ? 'opacity-90'
+            : 'th-card-interactive'
       }`}
       style={{ '--stagger': staggerIndex } as CSSProperties}
     >
-      <div className="flex items-start gap-3.5">
-        {/* Left icon / checkbox control */}
-        {habit.entry_type === 'checkbox' ? (
-          <button
-            type="button"
-            disabled={saving || isReadOnly}
-            onClick={toggleCheckbox}
-            aria-label={
-              isReadOnly
-                ? `${habit.name}: ${logged ? 'completed' : 'not completed'} (past day locked)`
-                : `Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`
-            }
-            className={`relative mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-              isReadOnly ? 'cursor-default' : 'th-press'
-            } ${justChecked ? 'th-check-pop' : ''} ${
-              hasEmoji
-                ? 'border'
-                : logged
-                  ? 'border-transparent text-white shadow-xs'
-                  : 'border-2 bg-transparent'
-            }`}
-            style={
-              hasEmoji
-                ? {
-                    backgroundColor: logged ? `${habit.color}1c` : 'var(--th-surface-alt)',
-                    borderColor: logged ? habit.color : 'var(--th-border)',
-                  }
-                : logged
-                  ? { backgroundColor: habit.color }
-                  : { borderColor: 'var(--th-border-strong)' }
-            }
-          >
-            {hasEmoji ? (
-              <>
-                <span
-                  className={`text-xl leading-none ${emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''} ${
-                    logged ? 'opacity-90' : ''
-                  }`}
-                >
-                  {habit.emoji}
-                </span>
-                {logged && (
-                  <span
-                    className="absolute -right-1 -bottom-1 flex h-4.5 w-4.5 items-center justify-center rounded-full text-white shadow-xs"
-                    style={{ backgroundColor: habit.color }}
-                  >
-                    <Check className="h-2.5 w-2.5 stroke-[3.5]" />
-                  </span>
-                )}
-              </>
-            ) : (
-              logged && <Check className="h-4.5 w-4.5 stroke-[3]" />
-            )}
-          </button>
-        ) : (
-          <div
-            className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
-            style={
-              hasEmoji
-                ? {
-                    backgroundColor: logged ? `${habit.color}18` : 'var(--th-surface-alt)',
-                    borderColor: logged ? `${habit.color}66` : 'var(--th-border)',
-                  }
-                : {
-                    backgroundColor: logged ? habit.color : 'transparent',
-                    borderColor: logged ? 'transparent' : `${habit.color}55`,
-                    color: logged ? '#ffffff' : habit.color,
-                  }
-            }
-          >
-            {hasEmoji ? (
+      {/* Main Horizontal Row: [Vector Logo (left)] — [Text (middle)] — [Checkbox / Input (right)] */}
+      <div className="flex items-center gap-3.5">
+        {/* Left: Vector Icon in colored/grayscale logo box */}
+        <HabitIconBadge
+          emoji={habit.emoji}
+          entryType={habit.entry_type}
+          color={habit.color}
+          emojiStyle={emojiStyle}
+        />
+
+        {/* Middle: Title + optional description/meta (vertically centered when no description) */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <h3
+              className={`truncate text-[15px] font-semibold tracking-tight ${
+                !editMode && habit.entry_type === 'checkbox' && logged
+                  ? 'line-through opacity-50'
+                  : ''
+              }`}
+              style={{ color: 'var(--th-text)' }}
+            >
+              {habit.name}
+            </h3>
+            {streak > 0 && (
               <span
-                className={`text-xl leading-none ${emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''}`}
+                className="th-surface-alt font-mono-nums inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
+                style={{ color: 'var(--th-muted)' }}
               >
-                {habit.emoji}
+                <Flame className="h-3 w-3 text-amber-500" />
+                {streak}d
               </span>
-            ) : habit.entry_type === 'number' ? (
-              <Hash className="h-4.5 w-4.5" />
-            ) : (
-              <Type className="h-4.5 w-4.5" />
             )}
           </div>
-        )}
 
-        {/* Main content */}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3
-                  className={`truncate text-[15px] font-semibold tracking-tight sm:text-base ${
-                    habit.entry_type === 'checkbox' && logged ? 'line-through opacity-50' : ''
-                  }`}
-                  style={{ color: 'var(--th-text)' }}
-                >
-                  {habit.name}
-                </h3>
-                {streak > 0 && (
-                  <span
-                    className="th-surface-alt font-mono-nums inline-flex items-center gap-0.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
-                    style={{ color: 'var(--th-muted)' }}
-                  >
-                    <Flame className="h-3.5 w-3.5 text-amber-500" />
-                    {streak}d
-                  </span>
-                )}
-              </div>
+          {hasSubtitle && (
+            <div className="mt-0.5 space-y-0.5">
               {habit.description && (
-                <p className="mt-0.5 text-[13px]" style={{ color: 'var(--th-muted)' }}>
+                <p className="truncate text-xs" style={{ color: 'var(--th-muted)' }}>
                   {habit.description}
                 </p>
               )}
-            </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
-              {habit.reminder_times.length > 0 && (
-                <span
-                  className="th-surface-alt font-mono-nums hidden items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:inline-flex"
-                  style={{ color: 'var(--th-muted)' }}
-                >
-                  <Clock className="h-3 w-3" />
-                  {formatTime12h(habit.reminder_times[0])}
-                  {habit.reminder_times.length > 1 ? ` +${habit.reminder_times.length - 1}` : ''}
-                </span>
-              )}
-              {!isReadOnly && (
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  aria-label={`Edit ${habit.name}`}
-                  className="th-press rounded-full p-1.5 opacity-60 hover:opacity-100"
-                  style={{ color: 'var(--th-muted)' }}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
+                {habit.reminder_times.length > 0 && (
+                  <span
+                    className="font-mono-nums inline-flex items-center gap-1"
+                    style={{ color: 'var(--th-muted)' }}
+                  >
+                    <Clock className="h-2.5 w-2.5" />
+                    {formatTime12h(habit.reminder_times[0])}
+                    {habit.reminder_times.length > 1 ? ` +${habit.reminder_times.length - 1}` : ''}
+                  </span>
+                )}
 
-          {/* Mobile reminder times */}
-          {habit.reminder_times.length > 0 && (
-            <div className="mt-1.5 flex flex-wrap gap-1.5 sm:hidden">
-              {habit.reminder_times.map((t) => (
-                <span
-                  key={t}
-                  className="th-surface-alt font-mono-nums inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]"
-                  style={{ color: 'var(--th-muted)' }}
-                >
-                  <Clock className="h-3 w-3" />
-                  {formatTime12h(t)}
-                </span>
-              ))}
-            </div>
-          )}
+                {habit.entry_type === 'number' && habit.target_value !== null && (
+                  <span
+                    className={`font-mono-nums ${
+                      logged && targetMet ? 'font-medium text-emerald-500' : ''
+                    }`}
+                    style={!(logged && targetMet) ? { color: 'var(--th-muted)' } : undefined}
+                  >
+                    {habit.target_direction === 'at_least'
+                      ? '≥'
+                      : habit.target_direction === 'at_most'
+                        ? '≤'
+                        : '='}{' '}
+                    {habit.target_value}
+                    {habit.unit ? ` ${habit.unit}` : ''}
+                  </span>
+                )}
 
-          {/* Numeric entry control (read-only on past days) */}
-          {habit.entry_type === 'number' && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              {isReadOnly ? (
-                <span
-                  className="th-surface-alt font-mono-nums inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium"
-                  style={{
-                    borderColor: 'var(--th-border)',
-                    color: logged ? 'var(--th-text)' : 'var(--th-muted)',
-                  }}
-                >
-                  {logged
-                    ? `${entry?.numeric_value}${habit.unit ? ` ${habit.unit}` : ''}`
-                    : 'Not logged'}
-                </span>
-              ) : (
-                <>
-                  <div className="relative flex items-center">
-                    <input
-                      type="number"
-                      step="any"
-                      inputMode="decimal"
-                      value={numDraft}
-                      onChange={(e) => setNumDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') void saveNumber()
-                      }}
-                      placeholder={previousNumeric !== null ? `${previousNumeric}` : '0'}
-                      className="th-input font-mono-nums w-36 py-2 pr-14 pl-3.5 text-sm font-medium"
-                    />
-                    {habit.unit && (
-                      <span
-                        className="pointer-events-none absolute right-3 text-xs font-medium"
-                        style={{ color: 'var(--th-muted)' }}
-                      >
-                        {habit.unit}
-                      </span>
-                    )}
-                  </div>
-
-                  {(numericDirty || !logged) && (
-                    <button
-                      type="button"
-                      disabled={saving || numDraft.trim() === ''}
-                      onClick={() => void saveNumber()}
-                      className="th-btn-primary rounded-full px-4 py-2 text-xs font-medium disabled:opacity-40"
-                    >
-                      {saving ? '...' : 'Log'}
-                    </button>
-                  )}
-                </>
-              )}
-
-              {habit.target_value !== null && (
-                <span
-                  className={`font-mono-nums text-xs ${
-                    logged && targetMet ? 'font-medium text-emerald-500' : ''
-                  }`}
-                  style={!(logged && targetMet) ? { color: 'var(--th-muted)' } : undefined}
-                >
-                  Goal:{' '}
-                  {habit.target_direction === 'at_least'
-                    ? '≥'
-                    : habit.target_direction === 'at_most'
-                      ? '≤'
-                      : '='}{' '}
-                  {habit.target_value}
-                  {habit.unit ? ` ${habit.unit}` : ''}
-                </span>
-              )}
-
-              {delta !== null && (
-                <span className="font-mono-nums text-xs" style={{ color: 'var(--th-muted)' }}>
-                  ({delta > 0 ? `+${delta}` : delta}
-                  {habit.unit ? ` ${habit.unit}` : ''} vs prev)
-                </span>
-              )}
-            </div>
-          )}
-
-          {/* Text entry control (read-only on past days) */}
-          {habit.entry_type === 'text' && (
-            <div className="mt-3">
-              {isReadOnly ? (
-                <div
-                  className="th-surface-alt w-full rounded-xl border px-3.5 py-2.5 text-[13px] leading-relaxed"
-                  style={{
-                    borderColor: 'var(--th-border)',
-                    color: logged ? 'var(--th-text)' : 'var(--th-muted)',
-                  }}
-                >
-                  {logged ? entry?.text_value : 'No note logged'}
-                </div>
-              ) : !editingText && logged ? (
-                <button
-                  type="button"
-                  onClick={() => setEditingText(true)}
-                  className="th-surface-alt w-full rounded-xl border px-3.5 py-2.5 text-left text-[13px] leading-relaxed transition hover:opacity-90"
-                  style={{
-                    borderColor: 'var(--th-border)',
-                    color: 'var(--th-text)',
-                  }}
-                >
-                  {entry?.text_value}
-                </button>
-              ) : (
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <input
-                    type="text"
-                    maxLength={2000}
-                    value={textDraft}
-                    onChange={(e) => setTextDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') void saveText()
-                    }}
-                    placeholder="Write a quick note..."
-                    className="th-input flex-1 px-3.5 py-2 text-sm"
-                  />
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void saveText()}
-                      className="th-btn-primary rounded-full px-4 py-2 text-xs font-medium disabled:opacity-40"
-                    >
-                      {saving ? '...' : 'Save'}
-                    </button>
-                    {editingText && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTextDraft(entry?.text_value ?? '')
-                          setEditingText(false)
-                        }}
-                        className="rounded-full px-3 py-2 text-xs"
-                        style={{ color: 'var(--th-muted)' }}
-                      >
-                        Cancel
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
+                {delta !== null && (
+                  <span className="font-mono-nums" style={{ color: 'var(--th-muted)' }}>
+                    ({delta > 0 ? `+${delta}` : delta}
+                    {habit.unit ? ` ${habit.unit}` : ''})
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>
+
+        {/* Right: Edit pill (in editMode) OR Checkbox / Numeric Input / Text Trigger */}
+        <div className="shrink-0">
+          {editMode ? (
+            <span className="th-btn-secondary inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium">
+              <Pencil className="h-3 w-3" />
+              Edit
+            </span>
+          ) : habit.entry_type === 'checkbox' ? (
+            <button
+              type="button"
+              disabled={saving || isReadOnly}
+              onClick={toggleCheckbox}
+              aria-label={
+                isReadOnly
+                  ? `${habit.name}: ${logged ? 'completed' : 'not completed'} (past day locked)`
+                  : `Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`
+              }
+              className={`flex h-7 w-7 items-center justify-center rounded-lg border-2 transition ${
+                isReadOnly ? 'cursor-default' : 'th-press'
+              } ${justChecked ? 'th-check-pop' : ''}`}
+              style={
+                logged
+                  ? {
+                      backgroundColor: '#10b981',
+                      borderColor: '#10b981',
+                      color: '#ffffff',
+                    }
+                  : {
+                      backgroundColor: 'transparent',
+                      borderColor: 'var(--th-border-strong)',
+                    }
+              }
+            >
+              {logged && <Check className="h-4 w-4 stroke-[3]" />}
+            </button>
+          ) : habit.entry_type === 'number' ? (
+            isReadOnly ? (
+              <span
+                className="th-surface-alt font-mono-nums inline-flex items-center rounded-xl border px-2.5 py-1.5 text-xs font-medium"
+                style={{
+                  borderColor: 'var(--th-border)',
+                  color: logged ? 'var(--th-text)' : 'var(--th-muted)',
+                }}
+              >
+                {logged
+                  ? `${entry?.numeric_value}${habit.unit ? ` ${habit.unit}` : ''}`
+                  : '—'}
+              </span>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex items-center">
+                  <input
+                    type="number"
+                    step="any"
+                    inputMode="decimal"
+                    value={numDraft}
+                    onChange={(e) => setNumDraft(e.target.value)}
+                    onBlur={() => {
+                      if (numericDirty) void saveNumber()
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void saveNumber()
+                    }}
+                    placeholder={previousNumeric !== null ? `${previousNumeric}` : '0'}
+                    aria-label={`${habit.name} value`}
+                    className="th-input font-mono-nums w-24 py-1.5 pr-9 pl-2.5 text-right text-sm font-medium sm:w-28 sm:pr-11"
+                  />
+                  {habit.unit && (
+                    <span
+                      className="pointer-events-none absolute right-2.5 text-[11px] font-medium"
+                      style={{ color: 'var(--th-muted)' }}
+                    >
+                      {habit.unit}
+                    </span>
+                  )}
+                </div>
+                {numericDirty && (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void saveNumber()}
+                    aria-label={`Save ${habit.name}`}
+                    className="th-btn-primary flex h-8 w-8 items-center justify-center rounded-full"
+                  >
+                    <Check className="h-3.5 w-3.5 stroke-[2.75]" />
+                  </button>
+                )}
+              </div>
+            )
+          ) : (
+            /* Text habit right-side control */
+            isReadOnly ? (
+              <span
+                className="th-surface-alt max-w-[130px] truncate rounded-xl border px-2.5 py-1.5 text-xs sm:max-w-[180px]"
+                style={{
+                  borderColor: 'var(--th-border)',
+                  color: logged ? 'var(--th-text)' : 'var(--th-muted)',
+                }}
+              >
+                {logged ? entry?.text_value : '—'}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditingText((v) => !v)}
+                className="th-btn-secondary max-w-[136px] truncate rounded-xl px-3 py-1.5 text-xs font-medium sm:max-w-[190px]"
+                style={{ color: logged ? 'var(--th-text)' : 'var(--th-muted)' }}
+              >
+                {logged ? entry?.text_value : 'Write note'}
+              </button>
+            )
+          )}
+        </div>
       </div>
+
+      {/* Expandable inline text editor row (only shown when actively editing a text habit) */}
+      {!editMode && !isReadOnly && habit.entry_type === 'text' && editingText && (
+        <div
+          className="mt-3 flex items-center gap-2 border-t pt-3"
+          style={{ borderColor: 'var(--th-border)' }}
+        >
+          <input
+            type="text"
+            autoFocus
+            maxLength={2000}
+            value={textDraft}
+            onChange={(e) => setTextDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void saveText()
+              if (e.key === 'Escape') {
+                setTextDraft(entry?.text_value ?? '')
+                setEditingText(false)
+              }
+            }}
+            placeholder="Write a quick note..."
+            className="th-input flex-1 px-3 py-2 text-sm"
+          />
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void saveText()}
+            className="th-btn-primary rounded-full px-3.5 py-2 text-xs font-medium disabled:opacity-40"
+          >
+            {saving ? '...' : 'Save'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

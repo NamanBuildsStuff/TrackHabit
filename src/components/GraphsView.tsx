@@ -20,6 +20,7 @@ import {
   isEntryLogged,
   isHabitScheduledForDate,
 } from '../lib/dates'
+import { resolveVectorIcon } from '../lib/habitIcons'
 import type { EmojiStyle, Habit, HabitEntry } from '../types/habit'
 
 interface GraphsViewProps {
@@ -255,6 +256,7 @@ export function GraphsView({
         <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
           {activeHabits.map((h) => {
             const active = h.id === selectedHabit?.id
+            const PillIcon = resolveVectorIcon(h.emoji, h.entry_type)
             return (
               <button
                 key={h.id}
@@ -275,17 +277,20 @@ export function GraphsView({
                       }
                 }
               >
-                {h.emoji ? (
-                  <span
-                    className={`text-xs leading-none ${
-                      emojiStyle === 'grayscale' ? 'emoji-grayscale' : ''
-                    }`}
-                  >
-                    {h.emoji}
-                  </span>
+                {PillIcon ? (
+                  <PillIcon
+                    className="h-3.5 w-3.5 stroke-[2]"
+                    style={{
+                      color: active
+                        ? 'var(--th-accent-fg)'
+                        : emojiStyle === 'grayscale'
+                          ? 'var(--th-muted)'
+                          : h.color,
+                    }}
+                  />
                 ) : (
                   <span
-                    className="h-2 w-2 rounded-full ring-1 ring-white/40 dark:ring-black/30"
+                    className="h-2 w-2 rounded-full"
                     style={{ backgroundColor: h.color }}
                   />
                 )}
