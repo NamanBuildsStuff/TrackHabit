@@ -31,10 +31,13 @@
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     color-scheme: light;
     scrollbar-gutter: stable;
     overflow-x: clip;
     overscroll-behavior-x: none;
+    touch-action: pan-x pan-y;
     scrollbar-width: thin;
     scrollbar-color: rgba(161, 161, 170, 0.35) transparent;
   }
@@ -49,6 +52,7 @@
     min-height: 100dvh;
     overflow-x: clip;
     overscroll-behavior-x: none;
+    touch-action: pan-x pan-y;
     transition: background-color 260ms ease, color 220ms ease;
   }
 
@@ -361,12 +365,12 @@
   transform: scale(0.96);
 }
 
-/* Prevent iOS Safari auto-zoom when focusing inputs on mobile */
+/* Prevent iOS Safari auto-zoom when focusing any form field on mobile */
 @media (max-width: 639px) {
-  input.th-input,
-  select.th-input,
-  textarea.th-input {
-    font-size: 16px;
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
   }
 }
 }

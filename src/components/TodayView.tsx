@@ -340,23 +340,32 @@ export function TodayView({
     const dy = e.clientY - st.y
 
     if (st.axis === 'none') {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
-      st.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'
-      if (st.axis === 'x') {
+      // Bail out quickly to vertical scroll if vertical drift appears first
+      if (Math.abs(dy) >= 14 && Math.abs(dx) < Math.abs(dy) * 2.0) {
+        st.axis = 'y'
+        return
+      }
+      if (Math.abs(dx) < 20) return
+      if (Math.abs(dx) > Math.abs(dy) * 2.0) {
+        st.axis = 'x'
         suppressCalClickUntilRef.current = Date.now() + 360
         try {
           e.currentTarget.setPointerCapture(e.pointerId)
         } catch {
           // Ignore if capture unsupported
         }
+      } else {
+        st.axis = 'y'
+        return
       }
     }
     if (st.axis !== 'x') return
 
     suppressCalClickUntilRef.current = Date.now() + 360
+    const effectiveDx = dx > 0 ? Math.max(0, dx - 20) : Math.min(0, dx + 20)
     const canAdvance = calendarExpanded ? canGoNextMonth : canGoNextWeek
-    const resistance = dx < 0 && !canAdvance ? 0.22 : 0.65
-    const clamped = Math.max(-72, Math.min(72, dx * resistance))
+    const resistance = effectiveDx < 0 && !canAdvance ? 0.2 : 0.6
+    const clamped = Math.max(-72, Math.min(72, effectiveDx * resistance))
     setCalDragX(clamped)
   }
 
@@ -377,9 +386,12 @@ export function TodayView({
 
     suppressCalClickUntilRef.current = Date.now() + 360
     const dx = e.clientX - st.x
+    const dy = e.clientY - st.y
     const dt = Math.max(1, Date.now() - st.t)
     const velocity = Math.abs(dx) / dt
-    const triggered = Math.abs(dx) >= 44 || (Math.abs(dx) >= 24 && velocity > 0.35)
+    const horizontalEnough = Math.abs(dx) > Math.abs(dy) * 1.8
+    const triggered =
+      horizontalEnough && (Math.abs(dx) >= 88 || (Math.abs(dx) >= 62 && velocity > 0.55))
 
     if (!triggered) return
     if (dx > 0) {
@@ -418,23 +430,32 @@ export function TodayView({
     const dy = e.clientY - st.y
 
     if (st.axis === 'none') {
-      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return
-      st.axis = Math.abs(dx) > Math.abs(dy) * 1.4 ? 'x' : 'y'
-      if (st.axis === 'x') {
+      // Strongly prefer vertical page scrolling to prevent accidental swipes
+      if (Math.abs(dy) >= 14 && Math.abs(dx) < Math.abs(dy) * 2.2) {
+        st.axis = 'y'
+        return
+      }
+      if (Math.abs(dx) < 28) return
+      if (Math.abs(dx) > Math.abs(dy) * 2.2) {
+        st.axis = 'x'
         suppressCardClickUntilRef.current = Date.now() + 360
         try {
           e.currentTarget.setPointerCapture(e.pointerId)
         } catch {
           // Ignore
         }
+      } else {
+        st.axis = 'y'
+        return
       }
     }
     if (st.axis !== 'x') return
 
     suppressCardClickUntilRef.current = Date.now() + 360
+    const effectiveDx = dx > 0 ? Math.max(0, dx - 28) : Math.min(0, dx + 28)
     const canGoNextDay = selectedDate < today
-    const resistance = dx < 0 && !canGoNextDay ? 0.18 : 0.48
-    setDayDragX(Math.max(-56, Math.min(56, dx * resistance)))
+    const resistance = effectiveDx < 0 && !canGoNextDay ? 0.16 : 0.45
+    setDayDragX(Math.max(-56, Math.min(56, effectiveDx * resistance)))
   }
 
   function handleDayAreaPointerUp(e: PointerEvent<HTMLDivElement>) {
@@ -453,9 +474,12 @@ export function TodayView({
 
     suppressCardClickUntilRef.current = Date.now() + 360
     const dx = e.clientX - st.x
+    const dy = e.clientY - st.y
     const dt = Math.max(1, Date.now() - st.t)
     const velocity = Math.abs(dx) / dt
-    const triggered = Math.abs(dx) >= 58 || (Math.abs(dx) >= 34 && velocity > 0.4)
+    const horizontalEnough = Math.abs(dx) > Math.abs(dy) * 2.0
+    const triggered =
+      horizontalEnough && (Math.abs(dx) >= 110 || (Math.abs(dx) >= 80 && velocity > 0.65))
 
     if (!triggered) return
     if (dx > 0) {
