@@ -79,20 +79,22 @@ function getHabitTimeBucket(habit: Habit): TimeBucketId {
   return 'night'
 }
 
-// Micro-confetti burst particles anchored where the progress bar reaches 100%
+// Micro-confetti burst radiating 360° directly over and around the completion tick mark
 const CONFETTI_PIECES = [
-  { cx: '-36px', cy: '-28px', cr: '-140deg', color: '#10b981', w: 6, h: 3 },
-  { cx: '-20px', cy: '-38px', cr: '110deg', color: '#38bdf8', w: 4, h: 4 },
-  { cx: '-6px', cy: '-42px', cr: '-90deg', color: '#f59e0b', w: 6, h: 3 },
-  { cx: '10px', cy: '-36px', cr: '160deg', color: '#34d399', w: 5, h: 3 },
-  { cx: '24px', cy: '-28px', cr: '130deg', color: '#f43f5e', w: 4, h: 4 },
-  { cx: '34px', cy: '-16px', cr: '-120deg', color: '#a78bfa', w: 6, h: 3 },
-  { cx: '-44px', cy: '-12px', cr: '85deg', color: '#34d399', w: 5, h: 3 },
-  { cx: '-28px', cy: '-18px', cr: '-160deg', color: '#fbbf24', w: 4, h: 4 },
-  { cx: '18px', cy: '-14px', cr: '95deg', color: '#10b981', w: 5, h: 3 },
-  { cx: '-12px', cy: '-26px', cr: '145deg', color: '#60a5fa', w: 5, h: 3 },
-  { cx: '4px', cy: '-24px', cr: '-110deg', color: '#10b981', w: 4, h: 4 },
-  { cx: '28px', cy: '-6px', cr: '125deg', color: '#f59e0b', w: 5, h: 3 },
+  { cx: '0px', cy: '-34px', cr: '-95deg', color: '#10b981', w: 6, h: 3 },
+  { cx: '18px', cy: '-30px', cr: '135deg', color: '#f59e0b', w: 5, h: 4 },
+  { cx: '-18px', cy: '-30px', cr: '-135deg', color: '#38bdf8', w: 5, h: 4 },
+  { cx: '32px', cy: '-16px', cr: '150deg', color: '#34d399', w: 6, h: 3 },
+  { cx: '-32px', cy: '-16px', cr: '-150deg', color: '#f43f5e', w: 6, h: 3 },
+  { cx: '36px', cy: '2px', cr: '115deg', color: '#a78bfa', w: 5, h: 3 },
+  { cx: '-36px', cy: '2px', cr: '-115deg', color: '#fbbf24', w: 5, h: 3 },
+  { cx: '26px', cy: '18px', cr: '140deg', color: '#10b981', w: 5, h: 3 },
+  { cx: '-26px', cy: '18px', cr: '-140deg', color: '#60a5fa', w: 5, h: 3 },
+  { cx: '10px', cy: '24px', cr: '95deg', color: '#f59e0b', w: 4, h: 4 },
+  { cx: '-10px', cy: '24px', cr: '-95deg', color: '#34d399', w: 4, h: 4 },
+  { cx: '12px', cy: '-14px', cr: '80deg', color: '#6ee7b7', w: 4, h: 4 },
+  { cx: '-12px', cy: '-14px', cr: '-80deg', color: '#fb7185', w: 4, h: 4 },
+  { cx: '0px', cy: '-20px', cr: '120deg', color: '#fde047', w: 5, h: 3 },
 ]
 
 export function TodayView({
@@ -115,6 +117,7 @@ export function TodayView({
   const [editMode, setEditMode] = useState(false)
   const [celebrating, setCelebrating] = useState(false)
   const [confettiKey, setConfettiKey] = useState(0)
+  const [barImpactReady, setBarImpactReady] = useState(false)
   const [viewMonth, setViewMonth] = useState<{ year: number; monthIndex: number }>(() => {
     const d = parseDateKey(selectedDate)
     return { year: d.getFullYear(), monthIndex: d.getMonth() }
@@ -229,7 +232,7 @@ export function TodayView({
   const progressPct =
     scheduledHabits.length > 0 ? Math.round((completedCount / scheduledHabits.length) * 100) : 0
 
-  // Trigger congratulatory greeting + jingle + progress-bar confetti ONLY when transitioning to 100% on Today
+  // Trigger tick pop + confetti OVER/AROUND the tick + congratulatory jingle right when the progress bar hits 100%
   const prevStateRef = useRef<{ date: string; allDone: boolean }>({
     date: selectedDate,
     allDone: allCompleted,
@@ -242,16 +245,38 @@ export function TodayView({
 
     prevStateRef.current = { date: selectedDate, allDone: allCompleted }
 
-    if (transitionedOnToday) {
-      playAllCompleteFeedback()
-      setCelebrating(true)
-      setConfettiKey((k) => k + 1)
-      const timer = window.setTimeout(() => setCelebrating(false), 2600)
-      return () => window.clearTimeout(timer)
-    }
     if (!allCompleted) {
+      setBarImpactReady(false)
       setCelebrating(false)
+      setConfettiKey(0)
+      return
     }
+
+    if (transitionedOnToday) {
+      // Wait until the 380ms progress bar reaches the end before popping the tick & bursting confetti
+      setBarImpactReady(false)
+      setConfettiKey(0)
+      let endCelebrateTimer: number | undefined
+      let clearConfettiTimer: number | undefined
+      const impactTimer = window.setTimeout(() => {
+        setBarImpactReady(true)
+        setConfettiKey((k) => k + 1)
+        playAllCompleteFeedback()
+        setCelebrating(true)
+        clearConfettiTimer = window.setTimeout(() => setConfettiKey(0), 950)
+        endCelebrateTimer = window.setTimeout(() => setCelebrating(false), 2600)
+      }, 360)
+
+      return () => {
+        window.clearTimeout(impactTimer)
+        if (clearConfettiTimer !== undefined) window.clearTimeout(clearConfettiTimer)
+        if (endCelebrateTimer !== undefined) window.clearTimeout(endCelebrateTimer)
+      }
+    }
+
+    // Already completed on initial load or when viewing a past completed date
+    setConfettiKey(0)
+    setBarImpactReady(true)
   }, [allCompleted, isReadOnly, selectedDate])
 
   const greetingLine = getTimeGreeting()
@@ -583,7 +608,7 @@ export function TodayView({
         onPointerMove={handleCalendarPointerMove}
         onPointerUp={handleCalendarPointerUp}
         onPointerCancel={handleCalendarPointerCancel}
-        className="th-card th-card-enter touch-pan-y select-none overflow-hidden p-4 sm:p-5"
+        className="th-card th-card-enter touch-pan-y select-none p-4 sm:p-5"
         style={{ '--stagger': 0 } as CSSProperties}
       >
         <div className="mb-4 flex items-center justify-between gap-2">
@@ -673,40 +698,42 @@ export function TodayView({
         </div>
 
         {/* Unified Mon–Sun Activity Ring rows (tracks horizontal touch drag & directional slide) */}
-        <div
-          key={calSwipeAnim ? `cal-${calSwipeAnim.seq}` : 'cal-static'}
-          className={
-            calSwipeAnim
-              ? calSwipeAnim.dir === 'right'
-                ? 'th-swipe-from-right'
-                : 'th-swipe-from-left'
-              : ''
-          }
-          style={{
-            transform: calDragX !== 0 ? `translate3d(${calDragX}px, 0, 0)` : undefined,
-            transition: calDragX === 0 ? 'transform 220ms var(--th-ease-spring)' : 'none',
-          }}
-        >
-          {monthWeeks.map((weekRow, rowIdx) => {
-            const isRowOpen = calendarExpanded || rowIdx === activeWeekIndex
-            return (
-              <div
-                key={weekRow[0].dateKey}
-                className="th-week-row"
-                data-open={isRowOpen}
-                aria-hidden={!isRowOpen}
-              >
-                <div className="th-week-row-inner">
-                  <div className="grid grid-cols-7 gap-x-1">
-                    {weekRow.map((cell) => renderDayCell(cell.dateKey, cell.inCurrentMonth, isRowOpen))}
+        <div className="overflow-hidden">
+          <div
+            key={calSwipeAnim ? `cal-${calSwipeAnim.seq}` : 'cal-static'}
+            className={
+              calSwipeAnim
+                ? calSwipeAnim.dir === 'right'
+                  ? 'th-swipe-from-right'
+                  : 'th-swipe-from-left'
+                : ''
+            }
+            style={{
+              transform: calDragX !== 0 ? `translate3d(${calDragX}px, 0, 0)` : undefined,
+              transition: calDragX === 0 ? 'transform 220ms var(--th-ease-spring)' : 'none',
+            }}
+          >
+            {monthWeeks.map((weekRow, rowIdx) => {
+              const isRowOpen = calendarExpanded || rowIdx === activeWeekIndex
+              return (
+                <div
+                  key={weekRow[0].dateKey}
+                  className="th-week-row"
+                  data-open={isRowOpen}
+                  aria-hidden={!isRowOpen}
+                >
+                  <div className="th-week-row-inner">
+                    <div className="grid grid-cols-7 gap-x-1">
+                      {weekRow.map((cell) => renderDayCell(cell.dateKey, cell.inCurrentMonth, isRowOpen))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
 
-        {/* Slim progress bar with micro-confetti burst right where the bar hits 100% */}
+        {/* Slim progress bar with confetti bursting over & around the tick right as the bar hits 100% */}
         <div
           className="mt-3.5 flex items-center gap-3 border-t pt-3"
           style={{ borderColor: 'var(--th-border)' }}
@@ -714,55 +741,69 @@ export function TodayView({
           <div className="relative flex-1">
             <div className="th-surface-alt h-1 w-full overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full transition-all duration-500 ease-out"
+                className="h-full rounded-full transition-all duration-[380ms] ease-out"
                 style={{
                   width: `${progressPct}%`,
-                  backgroundColor: allCompleted ? '#10b981' : 'var(--th-accent)',
+                  backgroundColor: isReadOnly
+                    ? '#71717a'
+                    : allCompleted
+                      ? '#10b981'
+                      : 'var(--th-accent)',
                 }}
               />
             </div>
-
-            {/* Confetti particles burst right from the bar's 100% tip */}
-            {confettiKey > 0 && (
-              <div
-                key={confettiKey}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-0"
-              >
-                {CONFETTI_PIECES.map((p, idx) => (
-                  <span
-                    key={idx}
-                    className="th-confetti-piece rounded-full"
-                    style={
-                      {
-                        width: `${p.w}px`,
-                        height: `${p.h}px`,
-                        backgroundColor: p.color,
-                        '--cx': p.cx,
-                        '--cy': p.cy,
-                        '--cr': p.cr,
-                      } as CSSProperties
-                    }
-                  />
-                ))}
-              </div>
-            )}
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {allCompleted && (
-              <span
-                aria-label="All habits completed"
-                className="th-check-pop inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 text-white"
-              >
-                <Check className="h-2.5 w-2.5 stroke-[3.25]" />
+            {allCompleted && barImpactReady && (
+              <span className="relative inline-flex h-4 w-4 items-center justify-center">
+                <span
+                  aria-label="All habits completed"
+                  className={`th-check-pop inline-flex h-4 w-4 items-center justify-center rounded-full text-white ${
+                    isReadOnly ? 'bg-zinc-500' : 'bg-emerald-500'
+                  }`}
+                >
+                  <Check className="h-2.5 w-2.5 stroke-[3.25]" />
+                </span>
+
+                {/* Confetti particles burst directly over and around the completion tick */}
+                {!isReadOnly && confettiKey > 0 && (
+                  <span
+                    key={confettiKey}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 left-1/2 z-20"
+                  >
+                    {CONFETTI_PIECES.map((p, idx) => (
+                      <span
+                        key={idx}
+                        className="th-confetti-piece rounded-full"
+                        style={
+                          {
+                            width: `${p.w}px`,
+                            height: `${p.h}px`,
+                            backgroundColor: p.color,
+                            '--cx': p.cx,
+                            '--cy': p.cy,
+                            '--cr': p.cr,
+                          } as CSSProperties
+                        }
+                      />
+                    ))}
+                  </span>
+                )}
               </span>
             )}
             <span
               className={`font-mono-nums text-xs font-medium ${
-                allCompleted ? 'text-emerald-600 dark:text-emerald-400' : ''
+                allCompleted && barImpactReady && !isReadOnly
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : ''
               }`}
-              style={!allCompleted ? { color: 'var(--th-muted)' } : undefined}
+              style={
+                !(allCompleted && barImpactReady && !isReadOnly)
+                  ? { color: 'var(--th-muted)' }
+                  : undefined
+              }
             >
               {completedCount}/{scheduledHabits.length}
             </span>
@@ -814,7 +855,7 @@ export function TodayView({
               className="text-xs font-semibold tracking-wider uppercase"
               style={{ color: 'var(--th-muted)' }}
             >
-              {editMode ? 'Tap any habit to edit' : 'Today’s Habits'}
+              {editMode ? 'Tap any habit to edit' : isReadOnly ? 'Past Habits' : 'Today’s Habits'}
             </span>
             {!isReadOnly && (
               <button
@@ -852,9 +893,13 @@ export function TodayView({
                   </div>
                   <span
                     className={`font-mono-nums text-[11px] font-medium ${
-                      groupAllDone ? 'text-emerald-600 dark:text-emerald-400' : ''
+                      groupAllDone && !isReadOnly ? 'text-emerald-600 dark:text-emerald-400' : ''
                     }`}
-                    style={!groupAllDone ? { color: 'var(--th-muted)', opacity: 0.75 } : undefined}
+                    style={
+                      !(groupAllDone && !isReadOnly)
+                        ? { color: 'var(--th-muted)', opacity: 0.75 }
+                        : undefined
+                    }
                   >
                     {groupDone}/{group.items.length}
                   </span>
@@ -1083,7 +1128,8 @@ function HabitCard({
     habit.reminder_times.length > 0 ||
     (habit.entry_type === 'number' && (habit.target_value !== null || delta !== null))
 
-  const showGreenState = logged && !editMode
+  const showGreenState = logged && !editMode && !isReadOnly
+  const showPastCompletedState = logged && isReadOnly
   const isCardInteractive = editMode || !isReadOnly
 
   function handleCardActivate() {
@@ -1139,21 +1185,25 @@ function HabitCard({
           : undefined
       }
       className={`th-card th-habit-card th-card-enter group px-4 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
-        showGreenState ? 'th-card-completed' : ''
+        isReadOnly
+          ? `th-card-past ${showPastCompletedState ? 'th-card-past-completed' : ''}`
+          : showGreenState
+            ? 'th-card-completed'
+            : ''
       } ${justCompleted ? 'scale-[1.012]' : ''} ${
         isCardInteractive
           ? 'th-card-interactive cursor-pointer select-none active:scale-[0.988]'
-          : 'opacity-90'
+          : 'opacity-85'
       }`}
       style={{ '--stagger': staggerIndex } as CSSProperties}
     >
       {/* Main Horizontal Row: [Vector Logo (left)] — [Text (middle)] — [Checkbox / Input (right)] */}
-      <div className="relative z-10 flex items-center gap-3.5">
+      <div className={`relative z-10 flex items-center gap-3.5 ${isReadOnly ? 'grayscale-[0.9]' : ''}`}>
         <HabitIconBadge
           emoji={habit.emoji}
           entryType={habit.entry_type}
           color={habit.color}
-          emojiStyle={emojiStyle}
+          emojiStyle={isReadOnly ? 'grayscale' : emojiStyle}
         />
 
         <div className="min-w-0 flex-1">
@@ -1164,7 +1214,7 @@ function HabitCard({
                   ? 'line-through opacity-55'
                   : ''
               }`}
-              style={{ color: 'var(--th-text)' }}
+              style={{ color: isReadOnly ? 'var(--th-muted)' : 'var(--th-text)' }}
             >
               {habit.name}
             </h3>
@@ -1173,7 +1223,7 @@ function HabitCard({
                 className="th-surface-alt font-mono-nums inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-medium"
                 style={{ color: 'var(--th-muted)' }}
               >
-                <Flame className="h-3 w-3 text-amber-500" />
+                <Flame className={`h-3 w-3 ${isReadOnly ? 'text-zinc-400' : 'text-amber-500'}`} />
                 {streak}d
               </span>
             )}
@@ -1202,9 +1252,13 @@ function HabitCard({
                 {habit.entry_type === 'number' && habit.target_value !== null && (
                   <span
                     className={`font-mono-nums ${
-                      logged && targetMet ? 'font-medium text-emerald-500' : ''
+                      logged && targetMet && !isReadOnly ? 'font-medium text-emerald-500' : ''
                     }`}
-                    style={!(logged && targetMet) ? { color: 'var(--th-muted)' } : undefined}
+                    style={
+                      !(logged && targetMet && !isReadOnly)
+                        ? { color: 'var(--th-muted)' }
+                        : undefined
+                    }
                   >
                     {habit.target_direction === 'at_least'
                       ? '≥'
@@ -1243,8 +1297,8 @@ function HabitCard({
               style={
                 logged
                   ? {
-                      backgroundColor: '#10b981',
-                      borderColor: '#10b981',
+                      backgroundColor: isReadOnly ? '#71717a' : '#10b981',
+                      borderColor: isReadOnly ? '#71717a' : '#10b981',
                       color: '#ffffff',
                     }
                   : {

@@ -476,7 +476,7 @@ export function App() {
 
   const navItems: Array<{ id: Exclude<ActiveTab, 'settings'>; label: string; icon: typeof CalendarCheck2 }> = [
     { id: 'today', label: 'Today', icon: CalendarCheck2 },
-    { id: 'graphs', label: 'Graphs', icon: BarChart3 },
+    { id: 'graphs', label: 'Activity', icon: BarChart3 },
     { id: 'habits', label: 'Habits', icon: ListTodo },
   ]
 

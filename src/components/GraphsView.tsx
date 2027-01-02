@@ -203,7 +203,7 @@ export function GraphsView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
-            Graphs & Insights
+            Activity
           </h2>
           <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
             Clean trends generated directly from your structured habit logs
