@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent, type TouchEvent } from 'react'
 import { CheckSquare, Hash, Plus, Type, X } from 'lucide-react'
 import {
   HABIT_COLORS,
@@ -105,6 +105,55 @@ export function HabitFormModal({
   )
   const [color, setColor] = useState(initialHabit?.color ?? '#18181b')
   const [saving, setSaving] = useState(false)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const sheetTouchYRef = useRef<number | null>(null)
+  const sheetDragYRef = useRef(0)
+  const [sheetDragY, setSheetDragY] = useState(0)
+
+  function handleSheetTouchStart(e: TouchEvent<HTMLDivElement>) {
+    if (e.touches.length !== 1) return
+    const el = panelRef.current
+    if (el && el.scrollTop > 0) return
+    sheetTouchYRef.current = e.touches[0].clientY
+    sheetDragYRef.current = 0
+  }
+
+  function handleSheetTouchMove(e: TouchEvent<HTMLDivElement>) {
+    if (sheetTouchYRef.current === null || e.touches.length !== 1) return
+    const el = panelRef.current
+    if (el && el.scrollTop > 0) {
+      sheetTouchYRef.current = null
+      sheetDragYRef.current = 0
+      setSheetDragY(0)
+      return
+    }
+    const dy = e.touches[0].clientY - sheetTouchYRef.current
+    if (dy < -6) {
+      sheetTouchYRef.current = null
+      sheetDragYRef.current = 0
+      setSheetDragY(0)
+      return
+    }
+    if (dy <= 0) {
+      sheetDragYRef.current = 0
+      setSheetDragY(0)
+      return
+    }
+    const next = Math.min(180, dy * 0.78)
+    sheetDragYRef.current = next
+    setSheetDragY(next)
+  }
+
+  function handleSheetTouchEnd() {
+    if (sheetTouchYRef.current === null) return
+    sheetTouchYRef.current = null
+    const shouldClose = sheetDragYRef.current >= 85
+    sheetDragYRef.current = 0
+    setSheetDragY(0)
+    if (shouldClose) {
+      onClose()
+    }
+  }
 
   function applyTemplate(preset: HabitInput) {
     setName(preset.name)
@@ -168,13 +217,36 @@ export function HabitFormModal({
   }
 
   return (
-    <div className="th-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      className="th-modal-backdrop fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-xs sm:items-center sm:p-4"
+    >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={initialHabit ? 'Edit habit' : 'New habit'}
+        onTouchStart={handleSheetTouchStart}
+        onTouchMove={handleSheetTouchMove}
+        onTouchEnd={handleSheetTouchEnd}
+        onTouchCancel={handleSheetTouchEnd}
         className="th-card th-modal-panel max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-xl sm:p-6"
+        style={
+          sheetDragY > 0
+            ? { transform: `translate3d(0, ${sheetDragY}px, 0)`, transition: 'none' }
+            : { transition: 'transform 220ms var(--th-ease-spring)' }
+        }
       >
+        {/* Mobile bottom-sheet swipe handle */}
+        <div className="mb-3 flex justify-center sm:hidden" aria-hidden="true">
+          <span
+            className="h-1 w-10 rounded-full opacity-35"
+            style={{ backgroundColor: 'var(--th-muted)' }}
+          />
+        </div>
+
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-base font-semibold tracking-tight" style={{ color: 'var(--th-text)' }}>
             {initialHabit ? 'Edit habit' : 'New habit'}

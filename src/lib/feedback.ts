@@ -98,6 +98,13 @@ export function playHabitUncheckFeedback() {
 }
 
 /**
+ * Subtle tactile tick when swiping calendar weeks/months or days on mobile.
+ */
+export function playSwipeTickFeedback() {
+  triggerHaptic(8)
+}
+
+/**
  * Serene, uplifting congratulatory jingle when all daily habits are completed.
  */
 export function playAllCompleteFeedback() {

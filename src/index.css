@@ -34,6 +34,7 @@
     color-scheme: light;
     scrollbar-gutter: stable;
     overflow-x: clip;
+    overscroll-behavior-x: none;
     scrollbar-width: thin;
     scrollbar-color: rgba(161, 161, 170, 0.35) transparent;
   }
@@ -47,7 +48,14 @@
     color: var(--th-text);
     min-height: 100dvh;
     overflow-x: clip;
+    overscroll-behavior-x: none;
     transition: background-color 260ms ease, color 220ms ease;
+  }
+
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
   }
 
   /* Keep browser autofill readable in every custom theme */
@@ -245,14 +253,16 @@
     background-color 220ms ease;
 }
 
-.th-card-interactive:hover {
-  border-color: var(--th-border-strong);
-  transform: translateY(-1.5px);
-  box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.14);
-}
+@media (hover: hover) and (pointer: fine) {
+  .th-card-interactive:hover {
+    border-color: var(--th-border-strong);
+    transform: translateY(-1.5px);
+    box-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.14);
+  }
 
-.dark .th-card-interactive:hover {
-  box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.55);
+  .dark .th-card-interactive:hover {
+    box-shadow: 0 12px 30px -12px rgba(0, 0, 0, 0.55);
+  }
 }
 
 .th-surface-alt {
@@ -296,10 +306,12 @@
     box-shadow 200ms ease;
 }
 
-.th-btn-primary:hover:not(:disabled) {
-  opacity: 0.93;
-  transform: translateY(-1px);
-  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--th-accent) 65%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .th-btn-primary:hover:not(:disabled) {
+    opacity: 0.93;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--th-accent) 65%, transparent);
+  }
 }
 
 .th-btn-primary:active:not(:disabled) {
@@ -318,11 +330,13 @@
     box-shadow 180ms ease;
 }
 
-.th-btn-secondary:hover:not(:disabled) {
-  background-color: var(--th-surface-alt);
-  border-color: var(--th-border-strong);
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.14);
+@media (hover: hover) and (pointer: fine) {
+  .th-btn-secondary:hover:not(:disabled) {
+    background-color: var(--th-surface-alt);
+    border-color: var(--th-border-strong);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.14);
+  }
 }
 
 .th-btn-secondary:active:not(:disabled) {
@@ -337,12 +351,23 @@
     opacity 150ms ease;
 }
 
-.th-press:hover:not(:disabled) {
-  transform: translateY(-1px);
+@media (hover: hover) and (pointer: fine) {
+  .th-press:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
 }
 
 .th-press:active:not(:disabled) {
   transform: scale(0.96);
+}
+
+/* Prevent iOS Safari auto-zoom when focusing inputs on mobile */
+@media (max-width: 639px) {
+  input.th-input,
+  select.th-input,
+  textarea.th-input {
+    font-size: 16px;
+  }
 }
 }
 
@@ -445,16 +470,91 @@
   transition: stroke-dashoffset 480ms var(--th-ease-spring), stroke 220ms ease;
 }
 
-/* Completed habit card subtle green outline & tinted wash */
+/* Habit card with smooth radial emerald gradient originating from the right-side tick */
+.th-habit-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.th-habit-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse 115% 175% at calc(100% - 30px) 50%,
+    rgba(16, 185, 129, 0.28) 0%,
+    rgba(16, 185, 129, 0.16) 26%,
+    rgba(52, 211, 153, 0.08) 54%,
+    rgba(16, 185, 129, 0.02) 82%,
+    transparent 100%
+  );
+  clip-path: circle(0px at calc(100% - 30px) 50%);
+  opacity: 0;
+  transition:
+    clip-path 520ms var(--th-ease-spring),
+    opacity 320ms ease;
+}
+
+.dark .th-habit-card::before {
+  background: radial-gradient(
+    ellipse 115% 175% at calc(100% - 30px) 50%,
+    rgba(16, 185, 129, 0.34) 0%,
+    rgba(16, 185, 129, 0.18) 28%,
+    rgba(52, 211, 153, 0.08) 56%,
+    rgba(16, 185, 129, 0.02) 84%,
+    transparent 100%
+  );
+}
+
 .th-card-completed {
   border-color: rgba(16, 185, 129, 0.48) !important;
-  background-color: color-mix(in srgb, #10b981 8%, var(--th-surface)) !important;
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.12), 0 8px 24px -16px rgba(16, 185, 129, 0.35);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.13),
+    0 8px 24px -16px rgba(16, 185, 129, 0.36);
 }
 
 .dark .th-card-completed {
-  border-color: rgba(16, 185, 129, 0.42) !important;
-  background-color: color-mix(in srgb, #10b981 10%, var(--th-surface)) !important;
+  border-color: rgba(16, 185, 129, 0.44) !important;
+}
+
+.th-card-completed::before {
+  clip-path: circle(145% at calc(100% - 30px) 50%);
+  opacity: 1;
+}
+
+/* Directional horizontal slide-in for mobile calendar & day swipes */
+@keyframes thSwipeFromRight {
+  from {
+    opacity: 0.45;
+    transform: translate3d(26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes thSwipeFromLeft {
+  from {
+    opacity: 0.45;
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.th-swipe-from-right {
+  animation: thSwipeFromRight 240ms var(--th-ease-spring) both;
+}
+
+.th-swipe-from-left {
+  animation: thSwipeFromLeft 240ms var(--th-ease-spring) both;
 }
 
 @keyframes thCompletePulse {
@@ -545,8 +645,14 @@
   .th-btn-secondary,
   .th-press,
   .th-header-fade,
+  .th-habit-card::before,
   .th-week-row {
     transition: none !important;
     transform: none !important;
+  }
+
+  .th-swipe-from-right,
+  .th-swipe-from-left {
+    animation: none !important;
   }
 }

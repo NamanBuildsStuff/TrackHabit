@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import {
   Check,
   ChevronDown,
@@ -36,6 +36,7 @@ import {
   playAllCompleteFeedback,
   playHabitCompleteFeedback,
   playHabitUncheckFeedback,
+  playSwipeTickFeedback,
 } from '../lib/feedback'
 import { HabitIconBadge } from '../lib/habitIcons'
 import type { EmojiStyle, Habit, HabitEntry, HabitEntryInput } from '../types/habit'
@@ -118,6 +119,29 @@ export function TodayView({
     const d = parseDateKey(selectedDate)
     return { year: d.getFullYear(), monthIndex: d.getMonth() }
   })
+
+  // Unified Pointer swipe state for Calendar card (touch, pen, and mouse drag)
+  const calSwipeRef = useRef<{
+    pointerId: number
+    x: number
+    y: number
+    t: number
+    axis: 'none' | 'x' | 'y'
+  } | null>(null)
+  const suppressCalClickUntilRef = useRef(0)
+  const [calDragX, setCalDragX] = useState(0)
+  const [calSwipeAnim, setCalSwipeAnim] = useState<{ dir: 'left' | 'right'; seq: number } | null>(null)
+
+  // Unified Pointer swipe state for Day-to-Day browsing on the habits area
+  const daySwipeRef = useRef<{
+    pointerId: number
+    x: number
+    y: number
+    t: number
+    axis: 'none' | 'x' | 'y'
+  } | null>(null)
+  const suppressCardClickUntilRef = useRef(0)
+  const [dayDragX, setDayDragX] = useState(0)
 
   useEffect(() => {
     const d = parseDateKey(selectedDate)
@@ -238,7 +262,11 @@ export function TodayView({
     viewMonth.year < todayDate.getFullYear() ||
     (viewMonth.year === todayDate.getFullYear() && viewMonth.monthIndex < todayDate.getMonth())
 
-  function handlePrevNav() {
+  function handlePrevNav(fromSwipe = false) {
+    if (fromSwipe) {
+      playSwipeTickFeedback()
+      setCalSwipeAnim((prev) => ({ dir: 'left', seq: (prev?.seq ?? 0) + 1 }))
+    }
     if (calendarExpanded) {
       setViewMonth((prev) => shiftMonth(prev.year, prev.monthIndex, -1))
     } else {
@@ -246,14 +274,178 @@ export function TodayView({
     }
   }
 
-  function handleNextNav() {
+  function handleNextNav(fromSwipe = false) {
     if (calendarExpanded) {
       if (!canGoNextMonth) return
+      if (fromSwipe) {
+        playSwipeTickFeedback()
+        setCalSwipeAnim((prev) => ({ dir: 'right', seq: (prev?.seq ?? 0) + 1 }))
+      }
       setViewMonth((prev) => shiftMonth(prev.year, prev.monthIndex, 1))
     } else {
       if (!canGoNextWeek) return
+      if (fromSwipe) {
+        playSwipeTickFeedback()
+        setCalSwipeAnim((prev) => ({ dir: 'right', seq: (prev?.seq ?? 0) + 1 }))
+      }
       const next = addDays(selectedDate, 7)
       onSelectDate(next > today ? today : next)
+    }
+  }
+
+  // Calendar swipe handlers (left = next week/month, right = previous week/month)
+  function handleCalendarPointerDown(e: PointerEvent<HTMLElement>) {
+    e.stopPropagation()
+    if (!e.isPrimary) return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    calSwipeRef.current = {
+      pointerId: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      t: Date.now(),
+      axis: 'none',
+    }
+  }
+
+  function handleCalendarPointerMove(e: PointerEvent<HTMLElement>) {
+    e.stopPropagation()
+    const st = calSwipeRef.current
+    if (!st || e.pointerId !== st.pointerId) return
+    const dx = e.clientX - st.x
+    const dy = e.clientY - st.y
+
+    if (st.axis === 'none') {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return
+      st.axis = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'
+      if (st.axis === 'x') {
+        suppressCalClickUntilRef.current = Date.now() + 360
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          // Ignore if capture unsupported
+        }
+      }
+    }
+    if (st.axis !== 'x') return
+
+    suppressCalClickUntilRef.current = Date.now() + 360
+    const canAdvance = calendarExpanded ? canGoNextMonth : canGoNextWeek
+    const resistance = dx < 0 && !canAdvance ? 0.22 : 0.65
+    const clamped = Math.max(-72, Math.min(72, dx * resistance))
+    setCalDragX(clamped)
+  }
+
+  function handleCalendarPointerUp(e: PointerEvent<HTMLElement>) {
+    e.stopPropagation()
+    const st = calSwipeRef.current
+    if (!st || e.pointerId !== st.pointerId) return
+    calSwipeRef.current = null
+    setCalDragX(0)
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
+    } catch {
+      // Ignore
+    }
+    if (st.axis !== 'x') return
+
+    suppressCalClickUntilRef.current = Date.now() + 360
+    const dx = e.clientX - st.x
+    const dt = Math.max(1, Date.now() - st.t)
+    const velocity = Math.abs(dx) / dt
+    const triggered = Math.abs(dx) >= 44 || (Math.abs(dx) >= 24 && velocity > 0.35)
+
+    if (!triggered) return
+    if (dx > 0) {
+      handlePrevNav(true)
+    } else {
+      handleNextNav(true)
+    }
+  }
+
+  function handleCalendarPointerCancel(e: PointerEvent<HTMLElement>) {
+    if (calSwipeRef.current?.pointerId === e.pointerId) {
+      calSwipeRef.current = null
+      setCalDragX(0)
+    }
+  }
+
+  // Day-to-day horizontal swipe on the habits section (swipe right = prev day, swipe left = next day)
+  function handleDayAreaPointerDown(e: PointerEvent<HTMLDivElement>) {
+    if (!e.isPrimary) return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    const target = e.target as HTMLElement | null
+    if (target?.closest('input, textarea, select')) return
+    daySwipeRef.current = {
+      pointerId: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      t: Date.now(),
+      axis: 'none',
+    }
+  }
+
+  function handleDayAreaPointerMove(e: PointerEvent<HTMLDivElement>) {
+    const st = daySwipeRef.current
+    if (!st || e.pointerId !== st.pointerId) return
+    const dx = e.clientX - st.x
+    const dy = e.clientY - st.y
+
+    if (st.axis === 'none') {
+      if (Math.abs(dx) < 12 && Math.abs(dy) < 12) return
+      st.axis = Math.abs(dx) > Math.abs(dy) * 1.4 ? 'x' : 'y'
+      if (st.axis === 'x') {
+        suppressCardClickUntilRef.current = Date.now() + 360
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId)
+        } catch {
+          // Ignore
+        }
+      }
+    }
+    if (st.axis !== 'x') return
+
+    suppressCardClickUntilRef.current = Date.now() + 360
+    const canGoNextDay = selectedDate < today
+    const resistance = dx < 0 && !canGoNextDay ? 0.18 : 0.48
+    setDayDragX(Math.max(-56, Math.min(56, dx * resistance)))
+  }
+
+  function handleDayAreaPointerUp(e: PointerEvent<HTMLDivElement>) {
+    const st = daySwipeRef.current
+    if (!st || e.pointerId !== st.pointerId) return
+    daySwipeRef.current = null
+    setDayDragX(0)
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId)
+      }
+    } catch {
+      // Ignore
+    }
+    if (st.axis !== 'x') return
+
+    suppressCardClickUntilRef.current = Date.now() + 360
+    const dx = e.clientX - st.x
+    const dt = Math.max(1, Date.now() - st.t)
+    const velocity = Math.abs(dx) / dt
+    const triggered = Math.abs(dx) >= 58 || (Math.abs(dx) >= 34 && velocity > 0.4)
+
+    if (!triggered) return
+    if (dx > 0) {
+      playSwipeTickFeedback()
+      onSelectDate(addDays(selectedDate, -1))
+    } else if (selectedDate < today) {
+      playSwipeTickFeedback()
+      onSelectDate(addDays(selectedDate, 1))
+    }
+  }
+
+  function handleDayAreaPointerCancel(e: PointerEvent<HTMLDivElement>) {
+    if (daySwipeRef.current?.pointerId === e.pointerId) {
+      daySwipeRef.current = null
+      setDayDragX(0)
     }
   }
 
@@ -296,7 +488,10 @@ export function TodayView({
         type="button"
         disabled={isFuture || !rowOpen}
         tabIndex={rowOpen && !isFuture ? 0 : -1}
-        onClick={() => onSelectDate(dayKey)}
+        onClick={() => {
+          if (Date.now() < suppressCalClickUntilRef.current) return
+          onSelectDate(dayKey)
+        }}
         className={`group flex flex-col items-center py-1.5 outline-none transition-opacity duration-200 disabled:cursor-default ${
           isFuture ? 'opacity-30' : dimOutOfMonth ? 'opacity-35' : 'opacity-100'
         }`}
@@ -382,9 +577,13 @@ export function TodayView({
         </div>
       </section>
 
-      {/* Expandable Activity Ring Calendar Card */}
+      {/* Expandable Activity Ring Calendar Card (supports left/right swipe across touch & pointer) */}
       <section
-        className="th-card th-card-enter p-4 sm:p-5"
+        onPointerDown={handleCalendarPointerDown}
+        onPointerMove={handleCalendarPointerMove}
+        onPointerUp={handleCalendarPointerUp}
+        onPointerCancel={handleCalendarPointerCancel}
+        className="th-card th-card-enter touch-pan-y select-none overflow-hidden p-4 sm:p-5"
         style={{ '--stagger': 0 } as CSSProperties}
       >
         <div className="mb-4 flex items-center justify-between gap-2">
@@ -425,7 +624,7 @@ export function TodayView({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={handlePrevNav}
+              onClick={() => handlePrevNav(false)}
               aria-label={calendarExpanded ? 'Previous month' : 'Previous week'}
               className="th-btn-secondary flex h-9 w-9 items-center justify-center rounded-full outline-none"
               style={{ color: 'var(--th-muted)' }}
@@ -434,7 +633,7 @@ export function TodayView({
             </button>
             <button
               type="button"
-              onClick={handleNextNav}
+              onClick={() => handleNextNav(false)}
               disabled={calendarExpanded ? !canGoNextMonth : !canGoNextWeek}
               aria-label={calendarExpanded ? 'Next month' : 'Next week'}
               className="th-btn-secondary flex h-9 w-9 items-center justify-center rounded-full outline-none disabled:opacity-30"
@@ -473,8 +672,21 @@ export function TodayView({
           })}
         </div>
 
-        {/* Unified Mon–Sun Activity Ring rows */}
-        <div>
+        {/* Unified Mon–Sun Activity Ring rows (tracks horizontal touch drag & directional slide) */}
+        <div
+          key={calSwipeAnim ? `cal-${calSwipeAnim.seq}` : 'cal-static'}
+          className={
+            calSwipeAnim
+              ? calSwipeAnim.dir === 'right'
+                ? 'th-swipe-from-right'
+                : 'th-swipe-from-left'
+              : ''
+          }
+          style={{
+            transform: calDragX !== 0 ? `translate3d(${calDragX}px, 0, 0)` : undefined,
+            transition: calDragX === 0 ? 'transform 220ms var(--th-ease-spring)' : 'none',
+          }}
+        >
           {monthWeeks.map((weekRow, rowIdx) => {
             const isRowOpen = calendarExpanded || rowIdx === activeWeekIndex
             return (
@@ -558,7 +770,18 @@ export function TodayView({
         </div>
       </section>
 
-      {/* Habits Section (grouped by alert time: Morning / Afternoon / Evening / Night / Anytime) */}
+      {/* Habits Section (grouped by alert time; supports left/right day swipe) */}
+      <div
+        onPointerDown={handleDayAreaPointerDown}
+        onPointerMove={handleDayAreaPointerMove}
+        onPointerUp={handleDayAreaPointerUp}
+        onPointerCancel={handleDayAreaPointerCancel}
+        className="touch-pan-y"
+        style={{
+          transform: dayDragX !== 0 ? `translate3d(${dayDragX}px, 0, 0)` : undefined,
+          transition: dayDragX === 0 ? 'transform 220ms var(--th-ease-spring)' : 'none',
+        }}
+      >
       {scheduledHabits.length === 0 ? (
         <div
           className="th-card border-dashed px-6 py-12 text-center"
@@ -671,6 +894,7 @@ export function TodayView({
                       isReadOnly={isReadOnly}
                       editMode={editMode}
                       willCompleteAll={willCompleteAll}
+                      suppressClickUntilRef={suppressCardClickUntilRef}
                       onSaveEntry={onSaveEntry}
                       onClearEntry={onClearEntry}
                       onEdit={() => onEditHabit(habit)}
@@ -695,6 +919,7 @@ export function TodayView({
           )}
         </div>
       )}
+      </div>
     </div>
   )
 }
@@ -710,6 +935,7 @@ interface HabitCardProps {
   isReadOnly: boolean
   editMode: boolean
   willCompleteAll: boolean
+  suppressClickUntilRef: { current: number }
   onSaveEntry: (input: HabitEntryInput) => Promise<void> | void
   onClearEntry: (habitId: number, entryDate: string) => Promise<void> | void
   onEdit: () => void
@@ -726,6 +952,7 @@ function HabitCard({
   isReadOnly,
   editMode,
   willCompleteAll,
+  suppressClickUntilRef,
   onSaveEntry,
   onClearEntry,
   onEdit,
@@ -739,6 +966,8 @@ function HabitCard({
   const [editingText, setEditingText] = useState(false)
   const [saving, setSaving] = useState(false)
   const [justCompleted, setJustCompleted] = useState(false)
+  const numberInputRef = useRef<HTMLInputElement | null>(null)
+  const textInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     setNumDraft(
@@ -855,35 +1084,71 @@ function HabitCard({
     (habit.entry_type === 'number' && (habit.target_value !== null || delta !== null))
 
   const showGreenState = logged && !editMode
+  const isCardInteractive = editMode || !isReadOnly
+
+  function handleCardActivate() {
+    if (Date.now() < suppressClickUntilRef.current) return
+    if (saving) return
+    if (editMode) {
+      onEdit()
+      return
+    }
+    if (isReadOnly) return
+    if (habit.entry_type === 'checkbox') {
+      void toggleCheckbox()
+    } else if (habit.entry_type === 'number') {
+      numberInputRef.current?.focus()
+      numberInputRef.current?.select()
+    } else if (habit.entry_type === 'text') {
+      setEditingText((prev) => {
+        const next = !prev
+        if (next) {
+          window.setTimeout(() => textInputRef.current?.focus(), 60)
+        }
+        return next
+      })
+    }
+  }
 
   return (
     <div
-      onClick={editMode ? onEdit : undefined}
-      role={editMode ? 'button' : undefined}
-      tabIndex={editMode ? 0 : undefined}
-      onKeyDown={
+      onClick={isCardInteractive ? handleCardActivate : undefined}
+      role={isCardInteractive ? 'button' : undefined}
+      tabIndex={isCardInteractive ? 0 : undefined}
+      aria-pressed={!editMode && !isReadOnly && habit.entry_type === 'checkbox' ? logged : undefined}
+      aria-label={
         editMode
+          ? `Edit ${habit.name}`
+          : !isReadOnly && habit.entry_type === 'checkbox'
+            ? `Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`
+            : !isReadOnly && habit.entry_type === 'number'
+              ? `Log ${habit.name} value`
+              : !isReadOnly && habit.entry_type === 'text'
+                ? `${editingText ? 'Close' : 'Edit'} ${habit.name} note`
+                : undefined
+      }
+      onKeyDown={
+        isCardInteractive
           ? (e) => {
+              if (e.target !== e.currentTarget) return
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault()
-                onEdit()
+                handleCardActivate()
               }
             }
           : undefined
       }
-      className={`th-card th-card-enter group px-4 py-3.5 ${
+      className={`th-card th-habit-card th-card-enter group px-4 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
         showGreenState ? 'th-card-completed' : ''
       } ${justCompleted ? 'scale-[1.012]' : ''} ${
-        editMode
-          ? 'th-card-interactive cursor-pointer'
-          : isReadOnly
-            ? 'opacity-90'
-            : 'th-card-interactive'
+        isCardInteractive
+          ? 'th-card-interactive cursor-pointer select-none active:scale-[0.988]'
+          : 'opacity-90'
       }`}
       style={{ '--stagger': staggerIndex } as CSSProperties}
     >
       {/* Main Horizontal Row: [Vector Logo (left)] — [Text (middle)] — [Checkbox / Input (right)] */}
-      <div className="flex items-center gap-3.5">
+      <div className="relative z-10 flex items-center gap-3.5">
         <HabitIconBadge
           emoji={habit.emoji}
           entryType={habit.entry_type}
@@ -970,18 +1235,11 @@ function HabitCard({
               Edit
             </span>
           ) : habit.entry_type === 'checkbox' ? (
-            <button
-              type="button"
-              disabled={saving || isReadOnly}
-              onClick={toggleCheckbox}
-              aria-label={
-                isReadOnly
-                  ? `${habit.name}: ${logged ? 'completed' : 'not completed'} (past day locked)`
-                  : `Mark ${habit.name} as ${logged ? 'incomplete' : 'complete'}`
-              }
-              className={`flex h-7 w-7 items-center justify-center rounded-lg border-2 outline-none transition ${
-                isReadOnly ? 'cursor-default' : 'th-press'
-              } ${justCompleted ? 'th-check-pop' : ''}`}
+            <span
+              aria-hidden="true"
+              className={`flex h-7 w-7 items-center justify-center rounded-lg border-2 transition ${
+                justCompleted ? 'th-check-pop' : ''
+              }`}
               style={
                 logged
                   ? {
@@ -996,7 +1254,7 @@ function HabitCard({
               }
             >
               {logged && <Check className="h-4 w-4 stroke-[3]" />}
-            </button>
+            </span>
           ) : habit.entry_type === 'number' ? (
             isReadOnly ? (
               <span
@@ -1011,9 +1269,13 @@ function HabitCard({
                   : '—'}
               </span>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div
+                className="flex items-center gap-1.5"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="relative flex items-center">
                   <input
+                    ref={numberInputRef}
                     type="number"
                     step="any"
                     inputMode="decimal"
@@ -1042,7 +1304,10 @@ function HabitCard({
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() => void saveNumber()}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      void saveNumber()
+                    }}
                     aria-label={`Save ${habit.name}`}
                     className="th-btn-primary flex h-8 w-8 items-center justify-center rounded-full outline-none"
                   >
@@ -1062,21 +1327,20 @@ function HabitCard({
               {logged ? entry?.text_value : '—'}
             </span>
           ) : (
-            <button
-              type="button"
-              onClick={() => setEditingText((v) => !v)}
-              className="th-btn-secondary max-w-[136px] truncate rounded-xl px-3 py-1.5 text-xs font-medium outline-none sm:max-w-[190px]"
+            <span
+              className="th-btn-secondary inline-block max-w-[136px] truncate rounded-xl px-3 py-1.5 text-xs font-medium sm:max-w-[190px]"
               style={{ color: logged ? 'var(--th-text)' : 'var(--th-muted)' }}
             >
               {logged ? entry?.text_value : 'Write note'}
-            </button>
+            </span>
           )}
         </div>
       </div>
 
       {/* Smooth animated inline text editor row */}
       <div
-        className="th-week-row"
+        onClick={(e) => e.stopPropagation()}
+        className="th-week-row relative z-10"
         data-open={!editMode && !isReadOnly && habit.entry_type === 'text' && editingText}
       >
         <div className="th-week-row-inner">
@@ -1085,6 +1349,7 @@ function HabitCard({
             style={{ borderColor: 'var(--th-border)' }}
           >
             <input
+              ref={textInputRef}
               type="text"
               maxLength={2000}
               value={textDraft}
