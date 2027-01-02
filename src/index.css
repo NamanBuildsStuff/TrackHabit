@@ -673,6 +673,55 @@
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+/* Smooth circular fill transition when switching Light / Dark / Custom theme */
+html.th-theme-vt-active::view-transition-old(root),
+html.th-theme-vt-active::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.th-theme-vt-active::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.th-theme-vt-active::view-transition-new(root) {
+  z-index: 9999;
+  animation: thThemeRippleIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes thThemeRippleIn {
+  from {
+    clip-path: circle(0px at var(--th-transition-x, 50%) var(--th-transition-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--th-transition-r, 150vmax) at var(--th-transition-x, 50%) var(--th-transition-y, 50%));
+  }
+}
+
+html.th-theme-transitioning,
+html.th-theme-transitioning * {
+  transition:
+    background-color 360ms ease,
+    border-color 320ms ease,
+    color 280ms ease !important;
+}
+
+/* Smooth crossfade when switching habit graph views */
+@keyframes thChartFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.th-chart-fade {
+  animation: thChartFadeIn 280ms var(--th-ease-spring) both;
+}
+
 /* Respect OS reduced-motion preference */
 @media (prefers-reduced-motion: reduce) {
   .th-aurora-orb-a,
@@ -702,7 +751,8 @@
   }
 
   .th-swipe-from-right,
-  .th-swipe-from-left {
+  .th-swipe-from-left,
+  .th-chart-fade {
     animation: none !important;
   }
 }

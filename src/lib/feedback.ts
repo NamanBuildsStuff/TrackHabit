@@ -24,14 +24,64 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-function triggerHaptic(pattern: number | number[]) {
+let iosHapticLabel: HTMLLabelElement | null = null
+
+/**
+ * Triggers real native Taptic Engine haptics on iOS Safari 17.4+ via the
+ * hidden `<input type="checkbox" switch>` trick (must run inside a user tap).
+ */
+function triggerIosSwitchHaptic() {
+  if (typeof document === 'undefined') return
+  try {
+    if (!iosHapticLabel || !document.body.contains(iosHapticLabel)) {
+      const id = 'th-ios-haptic-switch'
+      const existing = document.getElementById(id)
+      existing?.parentElement?.remove()
+
+      const label = document.createElement('label')
+      label.setAttribute('for', id)
+      label.setAttribute('aria-hidden', 'true')
+      label.style.position = 'fixed'
+      label.style.left = '-9999px'
+      label.style.top = '-9999px'
+      label.style.opacity = '0'
+      label.style.pointerEvents = 'none'
+
+      const input = document.createElement('input')
+      input.type = 'checkbox'
+      input.id = id
+      input.tabIndex = -1
+      input.setAttribute('switch', '')
+      label.appendChild(input)
+      document.body.appendChild(label)
+      iosHapticLabel = label
+    }
+    iosHapticLabel.click()
+  } catch {
+    // Ignore on unsupported browsers
+  }
+}
+
+function triggerHaptic(pattern: number | number[], useIosTap = true) {
+  let vibrated = false
   if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
     try {
-      navigator.vibrate(pattern)
+      vibrated = navigator.vibrate(pattern)
     } catch {
       // Ignore unsupported devices
     }
   }
+  // On iOS Safari (no Vibration API), fire native Taptic Engine switch haptic
+  if (!vibrated && useIosTap) {
+    triggerIosSwitchHaptic()
+  }
+}
+
+/**
+ * Immediate synchronous haptic pulse on tapping/ticking a habit (works on Android & iOS Safari).
+ */
+export function triggerHabitTickHaptic() {
+  triggerHaptic(18, true)
 }
 
 function playBellNote(
@@ -79,7 +129,7 @@ function playBellNote(
  * Clean crystalline "ting" when crossing off or logging a single habit.
  */
 export function playHabitCompleteFeedback() {
-  triggerHaptic(14)
+  triggerHaptic(18, true)
   const ctx = getAudioContext()
   if (!ctx) return
   // Gentle two-part glass ting: B5 grace shimmer into crisp E6 bell
@@ -91,7 +141,7 @@ export function playHabitCompleteFeedback() {
  * Subtle muted soft tap when unchecking a habit.
  */
 export function playHabitUncheckFeedback() {
-  triggerHaptic(6)
+  triggerHaptic(8, true)
   const ctx = getAudioContext()
   if (!ctx) return
   playBellNote(ctx, 392.0, 0, 0.09, 0.03, 1)
@@ -101,14 +151,14 @@ export function playHabitUncheckFeedback() {
  * Subtle tactile tick when swiping calendar weeks/months or days on mobile.
  */
 export function playSwipeTickFeedback() {
-  triggerHaptic(8)
+  triggerHaptic(8, false)
 }
 
 /**
  * Serene, uplifting congratulatory jingle when all daily habits are completed.
  */
 export function playAllCompleteFeedback() {
-  triggerHaptic([16, 48, 26])
+  triggerHaptic([18, 46, 28], false)
   const ctx = getAudioContext()
   if (!ctx) return
   // Clean major-9th ascending glass arpeggio: C5 -> E5 -> G5 -> D6 -> C6 glow

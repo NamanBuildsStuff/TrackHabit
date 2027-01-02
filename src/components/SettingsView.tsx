@@ -1,20 +1,23 @@
-import { useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import {
   AlertTriangle,
   Bell,
   Bot,
   CalendarPlus,
   Check,
+  ChevronDown,
   Cloud,
   CloudOff,
   Copy,
   Database,
   Download,
   LogOut,
+  Moon,
   Palette,
   RotateCcw,
   ShieldCheck,
   Sliders,
+  Sun,
   Trash2,
   Upload,
   User,
@@ -31,7 +34,12 @@ import {
   type ReminderAlert,
 } from '../lib/notifications'
 import { SUPABASE_URL } from '../lib/supabase'
-import { THEME_PRESETS, resolvePalette } from '../lib/themes'
+import {
+  animateThemeTransition,
+  applyThemeToDocument,
+  isDarkColor,
+  resolvePalette,
+} from '../lib/themes'
 import {
   DEFAULT_UI_CONFIG,
   type CornerRadius,
@@ -39,12 +47,12 @@ import {
   type EmojiStyle,
   type Habit,
   type HabitEntry,
-  type ThemePresetId,
   type UserPreferences,
 } from '../types/habit'
 
 interface SettingsViewProps {
   userEmail: string | null
+  defaultDisplayName: string
   habits: Habit[]
   entries: HabitEntry[]
   prefs: UserPreferences
@@ -61,6 +69,7 @@ interface SettingsViewProps {
 
 export function SettingsView({
   userEmail,
+  defaultDisplayName,
   habits,
   entries,
   prefs,
@@ -82,7 +91,8 @@ export function SettingsView({
   const [migrating, setMigrating] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [copiedSql, setCopiedSql] = useState(false)
-  const [nameDraft, setNameDraft] = useState(prefs.display_name)
+  const [aiAgentOpen, setAiAgentOpen] = useState(false)
+  const [nameDraft, setNameDraft] = useState(() => prefs.display_name.trim() || defaultDisplayName)
   const [nameSaved, setNameSaved] = useState(false)
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null)
   const [showDeletePanel, setShowDeletePanel] = useState(false)
@@ -90,9 +100,19 @@ export function SettingsView({
   const [deletingAccount, setDeletingAccount] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
+  useEffect(() => {
+    setNameDraft(prefs.display_name.trim() || defaultDisplayName)
+  }, [prefs.display_name, defaultDisplayName])
+
   const activeRemindersCount = habits.filter((h) => !h.is_archived && h.reminder_times.length > 0).length
   const nextReminder = getNextUpcomingReminder(habits, entries)
   const ui = prefs.ui_config
+
+  const systemDark =
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+  const resolvedNow = resolvePalette(ui, systemDark)
+  const activeThemeMode: 'light' | 'dark' | 'custom' =
+    ui.preset === 'custom' ? 'custom' : isDarkColor(resolvedNow.bg) ? 'dark' : 'light'
 
   function updateUi(patch: Partial<typeof ui>) {
     void onUpdatePrefs({
@@ -103,16 +123,38 @@ export function SettingsView({
     })
   }
 
-  function selectPreset(preset: ThemePresetId) {
-    if (preset === 'custom') {
-      const current = resolvePalette(
-        ui,
-        window.matchMedia('(prefers-color-scheme: dark)').matches
-      )
-      updateUi({ preset: 'custom', customColors: current })
+  function selectThemeMode(mode: 'light' | 'dark' | 'custom', e?: MouseEvent<HTMLButtonElement>) {
+    const rect = e?.currentTarget.getBoundingClientRect()
+    const origin =
+      e && (e.clientX > 0 || e.clientY > 0)
+        ? { x: e.clientX, y: e.clientY }
+        : rect
+          ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+          : undefined
+
+    const nextUi =
+      mode === 'custom'
+        ? { ...ui, preset: 'custom' as const, customColors: resolvePalette(ui, systemDark) }
+        : { ...ui, preset: (mode === 'dark' ? 'obsidian' : 'paper') as 'obsidian' | 'paper' }
+
+    if (mode === activeThemeMode) {
       return
     }
-    updateUi({ preset })
+
+    animateThemeTransition(() => {
+      applyThemeToDocument(nextUi, systemDark)
+      void onUpdatePrefs({ ui_config: nextUi })
+    }, origin)
+  }
+
+  function handleResetUi(e: MouseEvent<HTMLButtonElement>) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    const nextUi = { ...DEFAULT_UI_CONFIG }
+    animateThemeTransition(() => {
+      applyThemeToDocument(nextUi, systemDark)
+      void onUpdatePrefs({ ui_config: nextUi })
+    }, origin)
   }
 
   function updateCustomColor(key: keyof CustomThemeColors, value: string) {
@@ -257,6 +299,74 @@ order by entry_date desc;`
         </p>
       </div>
 
+      {/* Cloud Sync / Account (Top card for quick access) */}
+      <section className="th-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                userEmail
+                  ? 'bg-emerald-500/15 text-emerald-500'
+                  : 'th-surface-alt'
+              }`}
+              style={!userEmail ? { color: 'var(--th-muted)' } : undefined}
+            >
+              {userEmail ? <Cloud className="h-5 w-5" /> : <CloudOff className="h-5 w-5" />}
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
+                {userEmail ? 'Supabase Cloud Connected' : 'Local Device Mode'}
+              </h3>
+              <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
+                {userEmail
+                  ? `Signed in as ${userEmail}`
+                  : 'Data is saved on this browser. Sign in to sync across phone & desktop.'}
+              </p>
+            </div>
+          </div>
+
+          {userEmail ? (
+            <button
+              type="button"
+              onClick={() => void onSignOut()}
+              className="th-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign out
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="th-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
+            >
+              <Cloud className="h-3.5 w-3.5" />
+              Sign in / Sync
+            </button>
+          )}
+        </div>
+
+        {userEmail && hasLocalToMigrate && (
+          <div
+            className="th-surface-alt mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5"
+            style={{ borderColor: 'var(--th-border)' }}
+          >
+            <p className="text-xs" style={{ color: 'var(--th-text)' }}>
+              You have local habits saved on this device. Import them into your cloud account?
+            </p>
+            <button
+              type="button"
+              disabled={migrating}
+              onClick={() => void handleMigrate()}
+              className="th-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              {migrating ? 'Importing...' : 'Import local data'}
+            </button>
+          </div>
+        )}
+      </section>
+
       {/* Profile Greeting Name */}
       <section className="th-card p-4 sm:p-5">
         <div className="mb-3 flex items-center gap-2.5">
@@ -284,7 +394,7 @@ order by entry_date desc;`
             onKeyDown={(e) => {
               if (e.key === 'Enter') void saveDisplayName()
             }}
-            placeholder="e.g. Naman, Alex..."
+            placeholder={defaultDisplayName || 'Your name'}
             className="th-input flex-1 px-3 py-2 text-sm"
           />
           <button
@@ -313,13 +423,13 @@ order by entry_date desc;`
                 Themes & UI Customization
               </h3>
               <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
-                Pick a curated palette or design your own custom colors
+                Switch between Light, Dark, or your own custom colors
               </p>
             </div>
           </div>
           <button
             type="button"
-            onClick={() => void onUpdatePrefs({ ui_config: { ...DEFAULT_UI_CONFIG } })}
+            onClick={handleResetUi}
             title="Reset UI customization to defaults"
             className="th-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-medium"
           >
@@ -328,139 +438,134 @@ order by entry_date desc;`
           </button>
         </div>
 
-        {/* Curated Theme Preset Swatches */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {/* Minimal 3-Option Theme Picker: Light, Dark, Custom */}
+        <div className="grid grid-cols-3 gap-2.5">
           <button
             type="button"
-            onClick={() => selectPreset('system')}
-            className="th-control th-press flex flex-col items-start border p-2.5 text-left"
+            onClick={(e) => selectThemeMode('light', e)}
+            aria-pressed={activeThemeMode === 'light'}
+            className="th-control th-press flex flex-col items-start border p-3 text-left outline-none"
             style={{
-              backgroundColor: 'var(--th-surface-alt)',
-              borderColor: ui.preset === 'system' ? 'var(--th-accent)' : 'var(--th-border)',
-              boxShadow: ui.preset === 'system' ? '0 0 0 1px var(--th-accent)' : undefined,
+              backgroundColor: '#f9f5ef',
+              borderColor: activeThemeMode === 'light' ? '#1c1917' : 'var(--th-border)',
+              boxShadow: activeThemeMode === 'light' ? '0 0 0 1.5px #1c1917' : undefined,
             }}
           >
-            <div className="mb-2 flex items-center gap-1">
-              <span className="h-4 w-4 rounded-full border border-black/10 bg-[#f9f5ef]" />
-              <span className="h-4 w-4 rounded-full border border-white/15 bg-[#0b0b0d]" />
+            <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-lg bg-white text-[#1c1917] shadow-2xs">
+              <Sun className="h-4 w-4 stroke-[2]" />
             </div>
-            <span className="text-xs font-semibold" style={{ color: 'var(--th-text)' }}>
-              Auto System
-            </span>
-            <span className="text-[10px]" style={{ color: 'var(--th-muted)' }}>
-              Matches device
-            </span>
+            <span className="text-xs font-semibold text-[#1c1917]">Light</span>
+            <span className="text-[10px] text-[#78716c]">Warm & bright</span>
           </button>
 
-          {THEME_PRESETS.map((preset) => {
-            const active = ui.preset === preset.id
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => selectPreset(preset.id)}
-                className="th-control th-press flex flex-col items-start border p-2.5 text-left"
-                style={{
-                  backgroundColor: preset.colors.bg,
-                  borderColor: active ? preset.colors.accent : 'var(--th-border)',
-                  boxShadow: active ? `0 0 0 1.5px ${preset.colors.accent}` : undefined,
-                }}
-              >
-                <div className="mb-2 flex items-center gap-1">
-                  <span
-                    className="h-4 w-4 rounded-full border border-black/15"
-                    style={{ backgroundColor: preset.colors.surface }}
-                  />
-                  <span
-                    className="h-4 w-4 rounded-full border border-black/15"
-                    style={{ backgroundColor: preset.colors.accent }}
-                  />
-                </div>
-                <span className="text-xs font-semibold" style={{ color: preset.colors.text }}>
-                  {preset.name}
-                </span>
-                <span
-                  className="text-[10px] opacity-70"
-                  style={{ color: preset.colors.text }}
-                >
-                  {preset.tagline}
-                </span>
-              </button>
-            )
-          })}
+          <button
+            type="button"
+            onClick={(e) => selectThemeMode('dark', e)}
+            aria-pressed={activeThemeMode === 'dark'}
+            className="th-control th-press flex flex-col items-start border p-3 text-left outline-none"
+            style={{
+              backgroundColor: '#0b0b0d',
+              borderColor: activeThemeMode === 'dark' ? '#f4f4f5' : 'var(--th-border)',
+              boxShadow: activeThemeMode === 'dark' ? '0 0 0 1.5px #f4f4f5' : undefined,
+            }}
+          >
+            <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-lg bg-[#1c1c21] text-[#f4f4f5]">
+              <Moon className="h-4 w-4 stroke-[2]" />
+            </div>
+            <span className="text-xs font-semibold text-[#f4f4f5]">Dark</span>
+            <span className="text-[10px] text-[#a1a1aa]">Matte dark</span>
+          </button>
 
           <button
             type="button"
-            onClick={() => selectPreset('custom')}
-            className="th-control th-press flex flex-col items-start border border-dashed p-2.5 text-left"
+            onClick={(e) => selectThemeMode('custom', e)}
+            aria-pressed={activeThemeMode === 'custom'}
+            className="th-control th-press flex flex-col items-start border border-dashed p-3 text-left outline-none"
             style={{
-              backgroundColor: ui.preset === 'custom' ? ui.customColors.bg : 'var(--th-surface-alt)',
-              borderColor: ui.preset === 'custom' ? ui.customColors.accent : 'var(--th-border-strong)',
+              backgroundColor:
+                activeThemeMode === 'custom' ? ui.customColors.bg : 'var(--th-surface-alt)',
+              borderColor:
+                activeThemeMode === 'custom' ? ui.customColors.accent : 'var(--th-border-strong)',
               boxShadow:
-                ui.preset === 'custom' ? `0 0 0 1.5px ${ui.customColors.accent}` : undefined,
+                activeThemeMode === 'custom' ? `0 0 0 1.5px ${ui.customColors.accent}` : undefined,
             }}
           >
-            <div className="mb-2 flex items-center gap-1">
-              <Sliders
-                className="h-4 w-4"
-                style={{ color: ui.preset === 'custom' ? ui.customColors.text : 'var(--th-text)' }}
-              />
+            <div
+              className="mb-2 flex h-7 w-7 items-center justify-center rounded-lg"
+              style={{
+                backgroundColor:
+                  activeThemeMode === 'custom' ? ui.customColors.surface : 'var(--th-surface)',
+                color: activeThemeMode === 'custom' ? ui.customColors.text : 'var(--th-text)',
+              }}
+            >
+              <Sliders className="h-4 w-4 stroke-[2]" />
             </div>
             <span
               className="text-xs font-semibold"
-              style={{ color: ui.preset === 'custom' ? ui.customColors.text : 'var(--th-text)' }}
+              style={{
+                color: activeThemeMode === 'custom' ? ui.customColors.text : 'var(--th-text)',
+              }}
             >
               Custom
             </span>
             <span
               className="text-[10px] opacity-75"
-              style={{ color: ui.preset === 'custom' ? ui.customColors.text : 'var(--th-muted)' }}
+              style={{
+                color: activeThemeMode === 'custom' ? ui.customColors.text : 'var(--th-muted)',
+              }}
             >
-              Pick own colors
+              Own colors
             </span>
           </button>
         </div>
 
-        {/* Custom Color Pickers (visible whenever Custom is selected) */}
-        {ui.preset === 'custom' && (
-          <div
-            className="th-surface-alt grid grid-cols-2 gap-3 rounded-2xl border p-3.5 sm:grid-cols-4"
-            style={{ borderColor: 'var(--th-border)' }}
-          >
-            {(
-              [
-                ['bg', 'Background'],
-                ['surface', 'Cards'],
-                ['text', 'Text'],
-                ['accent', 'Accent'],
-              ] as Array<[keyof CustomThemeColors, string]>
-            ).map(([key, label]) => (
-              <label key={key} className="flex flex-col gap-1.5 text-xs font-medium">
-                <span style={{ color: 'var(--th-muted)' }}>{label}</span>
-                <div
-                  className="th-control flex items-center gap-2 border px-2 py-1.5"
-                  style={{
-                    backgroundColor: 'var(--th-surface)',
-                    borderColor: 'var(--th-border)',
-                  }}
-                >
-                  <input
-                    type="color"
-                    value={ui.customColors[key]}
-                    onChange={(e) => updateCustomColor(key, e.target.value)}
-                    className="h-6 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
-                  />
-                  <span
-                    className="font-mono-nums text-[11px] uppercase"
-                    style={{ color: 'var(--th-text)' }}
+        {/* Custom Color Pickers (smooth animated accordion when Custom is active) */}
+        <div
+          className="th-week-row"
+          data-open={activeThemeMode === 'custom'}
+          aria-hidden={activeThemeMode !== 'custom'}
+        >
+          <div className="th-week-row-inner">
+            <div
+              className="th-surface-alt grid grid-cols-2 gap-3 rounded-2xl border p-3.5 sm:grid-cols-4"
+              style={{ borderColor: 'var(--th-border)' }}
+            >
+              {(
+                [
+                  ['bg', 'Background'],
+                  ['surface', 'Cards'],
+                  ['text', 'Text'],
+                  ['accent', 'Accent'],
+                ] as Array<[keyof CustomThemeColors, string]>
+              ).map(([key, label]) => (
+                <label key={key} className="flex flex-col gap-1.5 text-xs font-medium">
+                  <span style={{ color: 'var(--th-muted)' }}>{label}</span>
+                  <div
+                    className="th-control flex items-center gap-2 border px-2 py-1.5"
+                    style={{
+                      backgroundColor: 'var(--th-surface)',
+                      borderColor: 'var(--th-border)',
+                    }}
                   >
-                    {ui.customColors[key]}
-                  </span>
-                </div>
-              </label>
-            ))}
+                    <input
+                      type="color"
+                      tabIndex={activeThemeMode === 'custom' ? 0 : -1}
+                      value={ui.customColors[key]}
+                      onChange={(e) => updateCustomColor(key, e.target.value)}
+                      className="h-6 w-7 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                    <span
+                      className="font-mono-nums text-[11px] uppercase"
+                      style={{ color: 'var(--th-text)' }}
+                    >
+                      {ui.customColors[key]}
+                    </span>
+                  </div>
+                </label>
+              ))}
+            </div>
           </div>
-        )}
+        </div>
 
         {/* Emoji Style + Corner Roundness controls */}
         <div
@@ -570,75 +675,7 @@ order by entry_date desc;`
         </div>
       </section>
 
-      {/* Cloud Sync / Account */}
-      <section className="th-card p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-                userEmail
-                  ? 'bg-emerald-500/15 text-emerald-500'
-                  : 'th-surface-alt'
-              }`}
-              style={!userEmail ? { color: 'var(--th-muted)' } : undefined}
-            >
-              {userEmail ? <Cloud className="h-5 w-5" /> : <CloudOff className="h-5 w-5" />}
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
-                {userEmail ? 'Supabase Cloud Connected' : 'Local Device Mode'}
-              </h3>
-              <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
-                {userEmail
-                  ? `Signed in as ${userEmail}`
-                  : 'Data is saved on this browser. Sign in to sync across phone & desktop.'}
-              </p>
-            </div>
-          </div>
-
-          {userEmail ? (
-            <button
-              type="button"
-              onClick={() => void onSignOut()}
-              className="th-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign out
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="th-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
-            >
-              <Cloud className="h-3.5 w-3.5" />
-              Sign in / Sync
-            </button>
-          )}
-        </div>
-
-        {userEmail && hasLocalToMigrate && (
-          <div
-            className="th-surface-alt mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5"
-            style={{ borderColor: 'var(--th-border)' }}
-          >
-            <p className="text-xs" style={{ color: 'var(--th-text)' }}>
-              You have local habits saved on this device. Import them into your cloud account?
-            </p>
-            <button
-              type="button"
-              disabled={migrating}
-              onClick={() => void handleMigrate()}
-              className="th-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {migrating ? 'Importing...' : 'Import local data'}
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Notifications ("Notify Me") */}
+      {/* Reminders */}
       <section className="th-card p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-3">
@@ -650,7 +687,7 @@ order by entry_date desc;`
             </div>
             <div>
               <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
-                Notify Me (Reminders)
+                Reminders
               </h3>
               <p className="mt-0.5 text-xs" style={{ color: 'var(--th-muted)' }}>
                 {activeRemindersCount} active habit{activeRemindersCount === 1 ? '' : 's'} with scheduled times ·
@@ -770,42 +807,92 @@ order by entry_date desc;`
         </div>
       </section>
 
-      {/* AI Agent Integration */}
+      {/* AI Agent Integration (clean collapsible dropdown) */}
       <section className="th-card p-4 sm:p-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Bot className="h-4.5 w-4.5" style={{ color: 'var(--th-muted)' }} />
+        <button
+          type="button"
+          onClick={() => setAiAgentOpen((v) => !v)}
+          aria-expanded={aiAgentOpen}
+          className="flex w-full items-center justify-between gap-3 text-left outline-none"
+        >
+          <div className="flex items-center gap-3">
+            <div
+              className="th-surface-alt flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+              style={{ color: 'var(--th-text)' }}
+            >
+              <Bot className="h-4.5 w-4.5" />
+            </div>
             <div>
               <h3 className="text-sm font-semibold" style={{ color: 'var(--th-text)' }}>
-                AI Agent & Supabase SQL Access
+                AI Agent Access
               </h3>
               <p className="text-xs" style={{ color: 'var(--th-muted)' }}>
-                Query or log habits from your AI agent via Supabase MCP or REST API
+                Connect via Supabase MCP or REST API
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={copySql}
-            className="th-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium"
-          >
-            {copiedSql ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
-            {copiedSql ? 'Copied' : 'Copy SQL'}
-          </button>
-        </div>
 
-        <div className="space-y-2 text-xs">
-          <div
-            className="th-surface-alt font-mono-nums rounded-xl px-3 py-2 text-[11px]"
-            style={{ color: 'var(--th-text)' }}
+          <span
+            className="th-btn-secondary inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium"
+            style={{ color: 'var(--th-muted)' }}
           >
-            Endpoint: {SUPABASE_URL}
-            <br />
-            Tables: public.habits · public.habit_entries · public.habit_log_view
+            {aiAgentOpen ? 'Hide' : 'Details'}
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform duration-300 ${
+                aiAgentOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </span>
+        </button>
+
+        <div className="th-week-row" data-open={aiAgentOpen} aria-hidden={!aiAgentOpen}>
+          <div className="th-week-row-inner">
+            <div
+              className="mt-4 space-y-3 border-t pt-4 text-xs"
+              style={{ borderColor: 'var(--th-border)' }}
+            >
+              <div
+                className="th-surface-alt font-mono-nums space-y-1 rounded-xl px-3 py-2.5 text-[11px]"
+                style={{ color: 'var(--th-text)' }}
+              >
+                <div className="truncate">
+                  <span style={{ color: 'var(--th-muted)' }}>Endpoint: </span>
+                  {SUPABASE_URL}
+                </div>
+                <div>
+                  <span style={{ color: 'var(--th-muted)' }}>Tables: </span>
+                  public.habits · public.habit_entries · public.habit_log_view
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span
+                    className="text-[11px] font-medium"
+                    style={{ color: 'var(--th-muted)' }}
+                  >
+                    Sample SQL query
+                  </span>
+                  <button
+                    type="button"
+                    tabIndex={aiAgentOpen ? 0 : -1}
+                    onClick={copySql}
+                    className="th-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium"
+                  >
+                    {copiedSql ? (
+                      <Check className="h-3 w-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}
+                    {copiedSql ? 'Copied' : 'Copy SQL'}
+                  </button>
+                </div>
+                <pre className="font-mono-nums overflow-x-auto rounded-xl bg-zinc-950 p-3 text-[11px] leading-relaxed text-zinc-200">
+                  {sampleSql}
+                </pre>
+              </div>
+            </div>
           </div>
-          <pre className="font-mono-nums overflow-x-auto rounded-xl bg-zinc-950 p-3 text-[11px] leading-relaxed text-zinc-200">
-            {sampleSql}
-          </pre>
         </div>
       </section>
 

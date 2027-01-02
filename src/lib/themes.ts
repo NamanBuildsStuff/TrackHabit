@@ -260,6 +260,58 @@ export function applyThemeToDocument(uiConfig: UiConfig, systemPrefersDark: bool
   }
 }
 
+/**
+ * Smoothly fills the viewport with the newly selected theme radiating outward
+ * from the clicked button using the View Transitions API (with graceful CSS fallback).
+ */
+export function animateThemeTransition(
+  applyChange: () => void,
+  origin?: { x: number; y: number }
+) {
+  if (typeof document === 'undefined') {
+    applyChange()
+    return
+  }
+
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> }
+  }
+
+  if (prefersReduced || typeof doc.startViewTransition !== 'function') {
+    document.documentElement.classList.add('th-theme-transitioning')
+    applyChange()
+    window.setTimeout(() => {
+      document.documentElement.classList.remove('th-theme-transitioning')
+    }, 420)
+    return
+  }
+
+  const x = origin?.x ?? window.innerWidth / 2
+  const y = origin?.y ?? window.innerHeight / 2
+  const maxRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  )
+
+  const root = document.documentElement
+  root.style.setProperty('--th-transition-x', `${x}px`)
+  root.style.setProperty('--th-transition-y', `${y}px`)
+  root.style.setProperty('--th-transition-r', `${maxRadius}px`)
+  root.classList.add('th-theme-vt-active')
+
+  const transition = doc.startViewTransition(() => {
+    applyChange()
+  })
+
+  transition.finished.finally(() => {
+    root.classList.remove('th-theme-vt-active')
+  })
+}
+
 export function mergeUiConfig(raw: unknown): UiConfig {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_UI_CONFIG }
   const obj = raw as Partial<UiConfig>

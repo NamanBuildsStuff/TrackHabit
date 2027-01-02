@@ -178,7 +178,14 @@ export function App() {
         const data = await fetchCloudData()
         setHabits(data.habits)
         setEntries(data.entries)
-        setPrefs(data.prefs)
+        const fallbackName = deriveFallbackName(session)
+        if (!data.prefs.display_name.trim() && fallbackName && fallbackName !== 'Friend') {
+          const seededPrefs: UserPreferences = { ...data.prefs, display_name: fallbackName }
+          setPrefs(seededPrefs)
+          void saveCloudPrefs(seededPrefs).catch(() => {})
+        } else {
+          setPrefs(data.prefs)
+        }
         setHasFullHistory(false)
         setLocalMigrationAvailable(hasLocalDataToMigrate())
       } catch (err) {
@@ -196,7 +203,7 @@ export function App() {
     } else {
       setLoadingData(false)
     }
-  }, [isCloud, useLocalMode])
+  }, [isCloud, useLocalMode, session])
 
   useEffect(() => {
     if (!authReady) return
@@ -748,6 +755,7 @@ export function App() {
             {tab === 'settings' && (
               <SettingsView
                 userEmail={session?.user?.email ?? null}
+                defaultDisplayName={effectiveDisplayName}
                 habits={habits}
                 entries={entries}
                 prefs={prefs}

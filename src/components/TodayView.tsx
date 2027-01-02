@@ -37,6 +37,7 @@ import {
   playHabitCompleteFeedback,
   playHabitUncheckFeedback,
   playSwipeTickFeedback,
+  triggerHabitTickHaptic,
 } from '../lib/feedback'
 import { HabitIconBadge } from '../lib/habitIcons'
 import type { EmojiStyle, Habit, HabitEntry, HabitEntryInput } from '../types/habit'
@@ -1054,8 +1055,11 @@ function HabitCard({
   function pulseAndDing() {
     setJustCompleted(true)
     window.setTimeout(() => setJustCompleted(false), 240)
-    // Skip single ting when this completion triggers the full congratulatory jingle
-    if (!willCompleteAll) {
+    // Skip single ting when this completion triggers the full congratulatory jingle,
+    // but still fire an immediate synchronous haptic on the tap gesture for mobile devices.
+    if (willCompleteAll) {
+      triggerHabitTickHaptic()
+    } else {
       playHabitCompleteFeedback()
     }
   }

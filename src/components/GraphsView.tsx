@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Area,
   AreaChart,
@@ -11,7 +11,16 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { Calendar, Flame, Search, TrendingDown, TrendingUp } from 'lucide-react'
+import {
+  Calendar,
+  CheckCircle2,
+  Flame,
+  Layers,
+  ListChecks,
+  Search,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react'
 import {
   calculateStreak,
   formatShortChartDate,
@@ -49,6 +58,9 @@ export function GraphsView({
     return firstNumeric?.id ?? activeHabits[0]?.id ?? null
   })
   const [textSearch, setTextSearch] = useState('')
+  const graphContentRef = useRef<HTMLDivElement | null>(null)
+  const [graphHeight, setGraphHeight] = useState<number | null>(null)
+  const [enableHeightTransition, setEnableHeightTransition] = useState(false)
 
   const effectiveHabitId =
     selectedHabitId && activeHabits.some((h) => h.id === selectedHabitId)
@@ -56,6 +68,29 @@ export function GraphsView({
       : activeHabits[0]?.id ?? null
 
   const selectedHabit = activeHabits.find((h) => h.id === effectiveHabitId) ?? null
+
+  // Smoothly animate the per-habit graph box height whenever switching between habit types
+  useEffect(() => {
+    const el = graphContentRef.current
+    if (!el) return
+
+    const updateHeight = () => {
+      const next = Math.ceil(el.getBoundingClientRect().height)
+      if (next > 0) {
+        setGraphHeight((prev) => {
+          if (prev !== null && prev !== next) {
+            setEnableHeightTransition(true)
+          }
+          return next
+        })
+      }
+    }
+
+    updateHeight()
+    const observer = new ResizeObserver(updateHeight)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [effectiveHabitId, range])
 
   const rangeDays = range === '7d' ? 7 : range === '30d' ? 30 : range === '90d' ? 90 : 180
   const dateWindow = useMemo(() => getLastNDates(rangeDays), [rangeDays])
@@ -237,17 +272,36 @@ export function GraphsView({
         </div>
       </div>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <StatCard label="Consistency" value={`${overview.completionRate}%`} stagger={0} />
+      {/* KPI Strip — 4 crisp cards side by side on both mobile and desktop */}
+      <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
         <StatCard
-          label="Best active streak"
+          label="Consistency"
+          shortLabel="Rate"
+          value={`${overview.completionRate}%`}
+          icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 sm:h-4 sm:w-4" />}
+          stagger={0}
+        />
+        <StatCard
+          label="Best streak"
+          shortLabel="Streak"
           value={`${overview.bestStreak}d`}
-          icon={<Flame className="h-3.5 w-3.5 text-amber-500" />}
+          icon={<Flame className="h-3.5 w-3.5 text-amber-500 sm:h-4 sm:w-4" />}
           stagger={1}
         />
-        <StatCard label="Total logs" value={String(overview.totalEntries)} stagger={2} />
-        <StatCard label="Active habits" value={String(overview.activeCount)} stagger={3} />
+        <StatCard
+          label="Total logs"
+          shortLabel="Logs"
+          value={String(overview.totalEntries)}
+          icon={<Layers className="h-3.5 w-3.5 text-sky-500 sm:h-4 sm:w-4" />}
+          stagger={2}
+        />
+        <StatCard
+          label="Active habits"
+          shortLabel="Habits"
+          value={String(overview.activeCount)}
+          icon={<ListChecks className="h-3.5 w-3.5 text-violet-500 sm:h-4 sm:w-4" />}
+          stagger={3}
+        />
       </div>
 
       {/* Per-Habit Graph Card */}
@@ -301,8 +355,17 @@ export function GraphsView({
         </div>
 
         {selectedHabit && (
-          <div>
-            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <div
+            className="overflow-hidden"
+            style={{
+              height: graphHeight !== null ? `${graphHeight}px` : 'auto',
+              transition: enableHeightTransition
+                ? 'height 340ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : undefined,
+            }}
+          >
+            <div ref={graphContentRef} key={selectedHabit.id} className="th-chart-fade">
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h3 className="text-base font-semibold" style={{ color: 'var(--th-text)' }}>
                   {selectedHabit.name}
@@ -498,6 +561,7 @@ export function GraphsView({
                 )}
               </div>
             )}
+            </div>
           </div>
         )}
       </section>
@@ -547,29 +611,37 @@ export function GraphsView({
 
 function StatCard({
   label,
+  shortLabel,
   value,
   icon,
   stagger = 0,
 }: {
   label: string
+  shortLabel: string
   value: string
-  icon?: React.ReactNode
+  icon: React.ReactNode
   stagger?: number
 }) {
   return (
     <div
-      className="th-card th-card-interactive th-card-enter p-3.5"
+      className="th-card th-card-interactive th-card-enter flex flex-col items-center justify-center px-2 py-3 text-center sm:items-start sm:px-3.5 sm:py-3.5 sm:text-left"
       style={{ '--stagger': stagger } as React.CSSProperties}
     >
-      <div className="text-[11px] font-medium" style={{ color: 'var(--th-muted)' }}>
-        {label}
+      <div className="th-surface-alt mb-1.5 flex h-7 w-7 items-center justify-center rounded-lg sm:mb-2">
+        {icon}
       </div>
       <div
-        className="font-mono-nums mt-1 flex items-center gap-1.5 text-xl font-semibold tracking-tight"
+        className="font-mono-nums text-base leading-none font-semibold tracking-tight sm:text-xl"
         style={{ color: 'var(--th-text)' }}
       >
         {value}
-        {icon}
+      </div>
+      <div
+        className="mt-1 max-w-full truncate text-[10px] font-medium sm:text-[11px]"
+        style={{ color: 'var(--th-muted)' }}
+      >
+        <span className="sm:hidden">{shortLabel}</span>
+        <span className="hidden sm:inline">{label}</span>
       </div>
     </div>
   )
